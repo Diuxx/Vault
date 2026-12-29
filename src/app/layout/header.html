@@ -1,0 +1,36 @@
+<a class="nz-brand" routerLink="/coffre" aria-label="Vault, accueil">
+  <img class="nz-brand-mark" src="/brand/vault.svg" width="34" height="34" alt="" />
+  Vault
+</a>
+<nav class="nz-top-nav" aria-label="Navigation principale">
+  @for (item of menu; track item.path) {
+    <a class="nz-nav-link" [routerLink]="item.path" routerLinkActive ariaCurrentWhenActive="page">
+      <svg [vaultIcon]="item.icon"></svg>{{ item.label }}
+    </a>
+  }
+</nav>
+<div class="nz-header-actions">
+  <a
+    class="nz-button nz-button-secondary nz-icon-button"
+    routerLink="/verrou"
+    aria-label="Verrouiller le coffre"
+  >
+    <svg vaultIcon="lock"></svg>
+  </a>
+  <button vaultThemeToggle></button>
+  <details #profile class="nz-dropdown nz-profile-menu">
+    <summary class="nz-profile-trigger" aria-label="Compte et réglages">
+      <svg vaultIcon="user"></svg>
+    </summary>
+    <div class="nz-dropdown-panel">
+      <div class="nz-profile-heading">
+        <strong>Aucun compte</strong>
+        <small>Google n’est pas encore relié</small>
+      </div>
+      <hr />
+      <a routerLink="/reglages" routerLinkActive ariaCurrentWhenActive="page">
+        <svg vaultIcon="settings"></svg>Réglages
+      </a>
+    </div>
+  </details>
+</div>

@@ -1,0 +1,14 @@
+// Seulement ce que le design system ne fournit pas.
+// Les styles restent ici : ceux d'un composant Angular seraient injectés en <style>, que la CSP refuse.
+
+.gate .nz-sign-in {
+  grid-template-rows: 1fr auto;
+  gap: 16px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
