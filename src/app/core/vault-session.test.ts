@@ -18,6 +18,7 @@ const deriveQuickly: DeriveKey = async (text, salt) =>
 class MemoryStorage {
   file: VaultEnvelope | undefined;
   onReplace = () => {};
+  forgetMemory() {}
   async read() {
     return this.file;
   }
@@ -132,5 +133,31 @@ describe('VaultSession', () => {
     await session.update((content) => deleteEntry(content, 'a', '2026-12-29T11:00:00.000Z'));
     expect(ids(session)).toEqual([]);
     expect(session.content().deletions).toHaveLength(1);
+  });
+
+  it('restaure un export sur un appareil vierge, seulement avec son mot de passe', async () => {
+    await session.update(add('a'));
+    const file = session.envelope()!;
+    storage = new MemoryStorage();
+    const blank = openTab();
+    await expect(blank.unlockWith(nextPassword, file, null)).rejects.toMatchObject({
+      code: 'wrong-password',
+    });
+    expect(storage.file).toBeUndefined();
+    await blank.unlockWith(password, file, null);
+    expect(ids(blank)).toEqual(['a']);
+    expect(storage.file).toEqual(file);
+  });
+
+  it('retrouve dans un export les entrées supprimées depuis', async () => {
+    await session.update(add('a'));
+    await session.update(add('b'));
+    const file = session.envelope()!;
+    await session.update((content) => deleteEntry(content, 'a', '2026-12-29T11:00:00.000Z'));
+    await session.update(add('c'));
+    await session.changeMasterPassword(password, nextPassword);
+    expect(await session.restore(password, file)).toBe(1);
+    expect(ids(session).sort()).toEqual(['a', 'b', 'c']);
+    expect(session.content().deletions).toEqual([]);
   });
 });

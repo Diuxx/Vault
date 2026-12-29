@@ -1,0 +1,47 @@
+<vault-dialog title="Importer un CSV" (closed)="closed.emit()">
+  <div class="nz-alert nz-alert-warning">
+    Un CSV contient les mots de passe en clair. Supprime-le après l’import, corbeille comprise.
+  </div>
+  @if (found(); as found) {
+    @if (count()) {
+      <ul class="import-list" tabindex="0" aria-label="Entrées à importer">
+        @for (draft of found.drafts; track $index) {
+          <li>
+            <strong>{{ draft.title }}</strong>
+            <small class="hint field-hint">{{ draft.login || 'Sans identifiant' }}</small>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p>Rien à importer.</p>
+    }
+    @if (found.duplicates) {
+      <p class="hint field-hint">
+        Déjà dans le coffre ou en double dans le fichier : {{ found.duplicates }}.
+      </p>
+    }
+    @if (found.withoutPassword) {
+      <p class="hint field-hint">
+        Lignes sans mot de passe, ignorées : {{ found.withoutPassword }}. Vérifie qu’il n’y a pas de note
+        à garder.
+      </p>
+    }
+    @if (found.oneTimeCodes) {
+      <p class="hint field-hint">
+        Entrées avec un code à usage unique, que Vault ne reprend pas : {{ found.oneTimeCodes }}. Garde
+        ces codes dans une autre application.
+      </p>
+    }
+  }
+  <div class="nz-alert nz-alert-error" role="alert">{{ error() }}</div>
+  <div class="nz-dialog-actions">
+    <button
+      class="nz-button nz-button-primary"
+      type="button"
+      [disabled]="busy() || !count()"
+      (click)="import()"
+    >
+      {{ busy() ? 'Import…' : 'Importer ' + count() + (count() > 1 ? ' entrées' : ' entrée') }}
+    </button>
+  </div>
+</vault-dialog>

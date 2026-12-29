@@ -69,11 +69,12 @@ export class IdentityApi {
   }
 
   /** Quitte Vault pour la page de connexion, ou d'autorisation de Drive, qui revient ensuite ici. */
-  redirect(step: 'google' | 'drive') {
+  redirect(step: 'google' | 'drive', newTab = false) {
     const url = new URL(`/auth/${step}/start`, baseUrl);
     url.searchParams.set('app', appId);
     url.searchParams.set('return_to', `${location.origin}/verrou`);
-    location.assign(url);
+    if (newTab) window.open(url, '_blank', 'noopener');
+    else location.assign(url);
   }
 
   private async request<T>(path: string, timeout: number, options: RequestInit = {}): Promise<T> {

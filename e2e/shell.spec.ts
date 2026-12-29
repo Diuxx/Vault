@@ -1,6 +1,9 @@
 import { expect, Page, test } from '@playwright/test';
 import { createVault } from './vault';
 
+// Ces tests relèvent aussi les erreurs du service worker.
+test.use({ serviceWorkers: 'allow' });
+
 const pages = [
   { link: 'Coffre', heading: 'Mots de passe' },
   { link: 'Générateur', heading: 'Générateur' },

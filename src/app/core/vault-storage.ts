@@ -5,6 +5,7 @@ import { VaultError } from '../domain/vault-error';
 const storeName = 'files';
 const fileKey = 'vault';
 const syncKey = 'sync';
+const localCopyKey = 'local-copy';
 
 /** Lien entre cet appareil et un compte. Il est stocké en clair : n'y mettre aucun secret. */
 export interface SyncRecord {
@@ -14,11 +15,18 @@ export interface SyncRecord {
   readonly syncedAt: string | null;
 }
 
-/** Garde le fichier chiffré du coffre dans l'IndexedDB de l'appareil. */
+/**
+ * Garde le fichier chiffré du coffre dans l'IndexedDB de l'appareil ou, si on y a refusé la copie
+ * locale, dans la mémoire de l'onglet jusqu'au verrouillage.
+ */
 @Injectable({ providedIn: 'root' })
 export class VaultStorage {
+  private memory: VaultEnvelope | undefined;
+
   /** Renvoie le fichier tel quel, non vérifié, ou undefined s'il n'y en a pas. */
-  read(): Promise<unknown> {
+  async read(): Promise<unknown> {
+    // Le choix est relu à chaque fois : un autre onglet a pu le changer.
+    if (!(await this.hasLocalCopy())) return this.memory;
     return this.transact('readonly', (store) => store.get(fileKey));
   }
 
@@ -29,14 +37,50 @@ export class VaultStorage {
   async replace(previous: VaultEnvelope | null, next: VaultEnvelope): Promise<void> {
     let conflict = false;
     await this.transact('readwrite', (store) => {
+      const choice = store.get(localCopyKey);
       const reading = store.get(fileKey);
       reading.onsuccess = () => {
-        conflict = !isSameFile(reading.result, previous);
-        if (!conflict) store.put(next, fileKey);
+        const local = choice.result !== false;
+        conflict = !isSameFile(local ? reading.result : this.memory, previous);
+        if (conflict) return;
+        if (local) store.put(next, fileKey);
+        else this.memory = next;
       };
       return reading;
     });
     if (conflict) throw new VaultError(previous ? 'changed-elsewhere' : 'already-exists');
+  }
+
+  async hasLocalCopy() {
+    return (await this.transact('readonly', (store) => store.get(localCopyKey))) !== false;
+  }
+
+  /**
+   * Garde ou efface la copie de l'appareil. `current` est le coffre ouvert, ou null s'il n'y en a pas.
+   * Le choix et le fichier changent dans la même transaction : l'un ne va jamais sans l'autre.
+   */
+  async setLocalCopy(keep: boolean, current: VaultEnvelope | null): Promise<void> {
+    let conflict = false;
+    await this.transact('readwrite', (store) => {
+      const choice = store.get(localCopyKey);
+      const reading = store.get(fileKey);
+      reading.onsuccess = () => {
+        const file = choice.result !== false ? reading.result : this.memory;
+        conflict = !isSameFile(file, current);
+        if (conflict) return;
+        store.put(keep, localCopyKey);
+        if (keep && current) store.put(current, fileKey);
+        else store.delete(fileKey);
+        this.memory = keep ? undefined : (current ?? undefined);
+      };
+      return reading;
+    });
+    if (conflict) throw new VaultError('changed-elsewhere');
+  }
+
+  /** À appeler au verrouillage : sans copie locale, il ne reste alors plus rien du coffre. */
+  forgetMemory() {
+    this.memory = undefined;
   }
 
   async readSync() {

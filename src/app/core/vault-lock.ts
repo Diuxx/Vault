@@ -1,8 +1,9 @@
-import { effect, inject, Injectable } from '@angular/core';
+import { effect, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Notifications } from './notifications';
 import { Settings } from './settings';
 import { VaultSession } from './vault-session';
+import { VaultSync } from './vault-sync';
 
 const activityEvents = ['pointerdown', 'keydown', 'wheel'] as const;
 
@@ -10,11 +11,15 @@ const activityEvents = ['pointerdown', 'keydown', 'wheel'] as const;
 @Injectable({ providedIn: 'root' })
 export class VaultLock {
   private readonly session = inject(VaultSession);
+  private readonly sync = inject(VaultSync);
   private readonly settings = inject(Settings);
   private readonly notifications = inject(Notifications);
   private readonly router = inject(Router);
   private timer: ReturnType<typeof setTimeout> | undefined;
   private deadline = Infinity;
+
+  /** Vrai si le verrouillage demandé attend l'envoi de changements qu'il ferait perdre. */
+  readonly waiting = signal(false);
 
   constructor() {
     for (const event of activityEvents) {
@@ -28,10 +33,21 @@ export class VaultLock {
       if (this.session.unlocked()) this.restart();
       else this.stop();
     });
+    effect(() => {
+      if (this.waiting() && !this.sync.unsaved()) this.lock();
+    });
+  }
+
+  /** Verrouille tout de suite, ou demande d'abord si des changements seraient perdus. */
+  requestLock() {
+    if (!this.sync.unsaved()) return this.lock();
+    this.waiting.set(true);
+    void this.sync.sync();
   }
 
   lock(message?: string) {
     this.stop();
+    this.waiting.set(false);
     this.session.lock();
     // Un message peut nommer une entrée.
     this.notifications.clear();
@@ -46,7 +62,8 @@ export class VaultLock {
 
   private lockIfExpired() {
     if (Date.now() < this.deadline) return false;
-    this.lock(`Verrouillé après ${this.settings.value().lockMinutes} min d’inactivité.`);
+    const lost = this.sync.unsaved() ? ' Des changements non envoyés à Drive ont été perdus.' : '';
+    this.lock(`Verrouillé après ${this.settings.value().lockMinutes} min d’inactivité.${lost}`);
     return true;
   }
 

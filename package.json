@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build && node scripts/build-offline.js",
     "preview": "node scripts/preview.js",
     "test": "vitest run src",
     "e2e": "playwright test",

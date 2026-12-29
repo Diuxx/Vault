@@ -3,7 +3,7 @@
 Vault is a personal password manager. It is an installable web app whose data is
 encrypted on the device before it reaches Google Drive.
 
-It is under development: use fictitious data only. It cannot be installed as an app yet.
+It is under development: use fictitious data only.
 
 ## Features
 
@@ -11,6 +11,8 @@ It is under development: use fictitious data only. It cannot be installed as an 
 - Add, edit, delete, search and filter entries, with their previous passwords.
 - Copy a password without displaying it, then try to clear the clipboard.
 - Optionally synchronize the encrypted vault with Google Drive and merge changes from several devices.
+- Install it as an app and open the local vault offline, or keep no copy on a shared device.
+- Import a CSV from a browser or password manager; export and restore an encrypted backup.
 - Generate passwords, and lock automatically after a period of inactivity.
 - Light and dark themes from the Nicolabz design system.
 

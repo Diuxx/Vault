@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { restoreBackup } from '../domain/merge';
 import { emptyContent, VaultContent } from '../domain/vault-content';
 import { FileMark, VaultEnvelope } from '../domain/vault-envelope';
 import { VaultError } from '../domain/vault-error';
@@ -37,6 +38,7 @@ export class VaultSession {
 
   lock() {
     this.opened.set(null);
+    this.storage.forgetMemory();
   }
 
   /** Applique un changement au contenu et l'enregistre, chiffré, sur l'appareil. */
@@ -63,11 +65,22 @@ export class VaultSession {
     return result!;
   }
 
-  /** Remplace un coffre verrouillé par `file`, seulement si `password` ouvre bien ce dernier. */
-  async unlockWith(password: string, file: unknown, stored: VaultEnvelope) {
+  /**
+   * Ouvre `file` et le met à la place du coffre verrouillé `stored`, ou null s'il n'y en a pas.
+   * Ne change rien si `password` n'ouvre pas `file`.
+   */
+  async unlockWith(password: string, file: unknown, stored: VaultEnvelope | null) {
     const vault = await openVault(password, file, this.deriveKey);
     await this.storage.replace(stored, vault.envelope);
     this.opened.set(vault);
+  }
+
+  /** Ajoute les entrées d'un export au coffre ouvert. Renvoie le nombre d'entrées retrouvées. */
+  async restore(password: string, file: unknown) {
+    const backup = await openVault(password, file, this.deriveKey);
+    const before = this.content().entries.length;
+    await this.update((content) => restoreBackup(content, backup.content, new Date().toISOString()));
+    return this.content().entries.length - before;
   }
 
   /** Change aussi la clé du coffre : une ancienne copie et son mot de passe n'ouvrent pas la suite. */

@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   inject,
+  input,
   output,
   signal,
   viewChild,
@@ -10,13 +11,17 @@ import {
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { VaultSession } from '../../core/vault-session';
 import { VaultSync } from '../../core/vault-sync';
+import { VaultEnvelope } from '../../domain/vault-envelope';
 import { describeError, VaultError } from '../../domain/vault-error';
 
 @Component({
   selector: 'vault-unlock-form',
   imports: [ReactiveFormsModule],
   template: `
-    <h1>Coffre verrouillé</h1>
+    <h1>{{ file() ? 'Restaurer un export' : 'Coffre verrouillé' }}</h1>
+    @if (file()) {
+      <p>Entre le mot de passe maître que le coffre avait au moment de l’export.</p>
+    }
     <form class="nz-form-panel" (submit)="unlock($event)">
       <label class="nz-field-label" for="password">Mot de passe maître</label>
       <input
@@ -32,12 +37,14 @@ import { describeError, VaultError } from '../../domain/vault-error';
       />
       <div id="unlock-error" class="nz-alert nz-alert-error" role="alert">{{ error() }}</div>
       <button class="nz-button nz-button-primary nz-control-lg" [disabled]="busy()">
-        {{ busy() ? 'Ouverture…' : 'Déverrouiller' }}
+        {{ busy() ? 'Ouverture…' : file() ? 'Restaurer' : 'Déverrouiller' }}
       </button>
     </form>
   `,
 })
 export class UnlockForm {
+  /** Export à ouvrir et à garder, sur un appareil qui n'a pas de coffre. */
+  readonly file = input<VaultEnvelope>();
   readonly opened = output();
   protected readonly password = new FormControl('', { nonNullable: true });
   protected readonly error = signal('');
@@ -68,6 +75,12 @@ export class UnlockForm {
   }
 
   private async open(password: string) {
+    const file = this.file();
+    if (file) {
+      await this.session.unlockWith(password, file, null);
+      void navigator.storage?.persist?.();
+      return;
+    }
     try {
       await this.session.unlock(password);
     } catch (error) {

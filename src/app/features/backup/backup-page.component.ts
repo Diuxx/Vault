@@ -2,14 +2,19 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { describeIdentityError } from '../../core/identity-api';
 import { Notifications } from '../../core/notifications';
+import { downloadExport, exportTypes, readExport } from '../../core/vault-export';
 import { VaultSession } from '../../core/vault-session';
 import { VaultSync } from '../../core/vault-sync';
+import { VaultEnvelope } from '../../domain/vault-envelope';
 import { describeError } from '../../domain/vault-error';
+import { FilePicker } from '../../shared/file-picker';
 import { Icon } from '../../shared/icon';
+import { CsvDialog } from './csv-dialog';
+import { RestoreDialog } from './restore-dialog';
 
 @Component({
   selector: 'vault-backup-page',
-  imports: [Icon, ReactiveFormsModule],
+  imports: [Icon, ReactiveFormsModule, FilePicker, CsvDialog, RestoreDialog],
   templateUrl: './backup-page.component.html',
 })
 export class BackupPage {
@@ -19,6 +24,13 @@ export class BackupPage {
   protected readonly remotePassword = new FormControl('', { nonNullable: true });
   protected readonly error = signal('');
   protected readonly busy = signal(false);
+
+  protected readonly exportTypes = exportTypes;
+  // Certains téléphones ne reconnaissent un CSV qu'à l'un de ces types.
+  protected readonly csvTypes = '.csv,text/csv,text/comma-separated-values';
+  protected readonly backup = signal<VaultEnvelope | null>(null);
+  protected readonly csv = signal<File | null>(null);
+  protected readonly fileError = signal('');
 
   protected readonly action = computed(() => {
     switch (this.sync.state()) {
@@ -41,6 +53,20 @@ export class BackupPage {
     const date = this.sync.syncedAt();
     return date ? new Date(date).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : '';
   });
+
+  protected export() {
+    const envelope = this.session.envelope();
+    if (envelope) downloadExport(envelope);
+  }
+
+  protected async openExport(file: File) {
+    this.fileError.set('');
+    try {
+      this.backup.set(await readExport(file));
+    } catch (error) {
+      this.fileError.set(describeError(error));
+    }
+  }
 
   protected async link() {
     this.busy.set(true);

@@ -10,7 +10,7 @@ Use Node.js 24.15 or later in the 24.x line, then run `npm ci`.
 | --- | --- |
 | `npm start` | Development server on [http://localhost:4200](http://localhost:4200) |
 | `npm test` | Unit tests |
-| `npm run build` | Production build in `dist/browser/` |
+| `npm run build` | Production build in `dist/browser/`, with its service worker |
 | `npm run preview` | Serve that build on [http://localhost:4180](http://localhost:4180) with the target Content Security Policy |
 | `npm run e2e` | Browser tests on the production build; run `npm run build` first |
 | `npm run check` | Formatting, unit tests and build |
@@ -60,6 +60,44 @@ next unlock. Signing out of Google also signs out of the other Nicolabz applicat
 stays on the device.
 
 The encrypted file must stay below 1 MiB, about 1,500 entries.
+
+## Local copy
+
+**Garder une copie sur cet appareil** is chosen when connecting to Google, and can be changed in the
+settings. With a copy, the vault opens offline. Without one:
+
+- the encrypted file is held in memory and disappears at each lock; every opening needs the network;
+- a change not yet in Drive is lost by an automatic lock or by closing Vault. A manual lock warns first;
+- the device keeps only the linked account number, the last synchronization date and file identifiers.
+
+A vault that is not linked to Google always keeps its copy. Turning the option off first checks that
+Drive has the latest version, and keeps the copy otherwise.
+
+## Files
+
+From **Sauvegarde**:
+
+- **Exporter** downloads `coffre-<date>.vault.json`, the encrypted vault. It opens with the master
+  password used at that time, even if it changes later.
+- **Restaurer un export** adds missing entries back, including deleted ones. Entries still in the vault
+  keep their latest version. The first screen of a blank browser can also start from an export.
+- **Importer un CSV** accepts exports with a header row from Chrome, Firefox, Safari, Bitwarden,
+  KeePassXC and similar tools, up to 5 MiB. Every entry goes to the **Perso** category. Rows without a
+  password, such as secure notes, and one-time codes are not imported; the preview counts them.
+
+A CSV holds passwords in plain text: delete it after the import, including from the trash.
+
+## Install and update
+
+Use the browser menu, or **Installer l'application** in the settings when the browser offers it. After
+the first visit the application opens offline. The development server has no service worker: use
+`npm run build` and `npm run preview` to try it.
+
+When a new version is ready, Vault shows a banner and waits for **Recharger**, which locks the vault.
+
+The server must send `sw.js` with `Cache-Control: no-cache`. Pages are served with the headers they had
+when cached: a change to the Content Security Policy alone reaches installed devices only with the next
+version whose files differ.
 
 ## Update the design system
 

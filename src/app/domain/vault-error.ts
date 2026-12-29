@@ -5,6 +5,7 @@ export type VaultErrorCode =
   | 'already-exists'
   | 'changed-elsewhere'
   | 'locked'
+  | 'not-an-export'
   | 'other-password';
 
 const messages: Record<VaultErrorCode, string> = {
@@ -15,6 +16,7 @@ const messages: Record<VaultErrorCode, string> = {
   'already-exists': 'Un coffre existe déjà sur cet appareil. Recharge la page pour l’ouvrir.',
   'changed-elsewhere': 'Le coffre a changé dans un autre onglet. Verrouille-le puis rouvre-le.',
   'other-password': 'Le coffre de Google Drive s’ouvre avec un autre mot de passe maître.',
+  'not-an-export': 'Ce fichier n’est pas un export de Vault.',
   locked: 'Le coffre est verrouillé. Rien n’a été modifié.',
 };
 

@@ -34,7 +34,48 @@
       Changer
     </button>
   </div>
+  <div class="setting">
+    <span id="copy-label">
+      Garder une copie sur cet appareil
+      <small class="hint field-hint">
+        {{
+          sync.linked()
+            ? 'Sans copie, chaque ouverture demande le réseau.'
+            : 'Obligatoire tant que le coffre n’est pas relié à Google Drive.'
+        }}
+      </small>
+    </span>
+    <label class="nz-switch">
+      <input
+        #copy
+        type="checkbox"
+        role="switch"
+        aria-labelledby="copy-label"
+        [checked]="sync.localCopy()"
+        [disabled]="!sync.linked() || busy()"
+        (change)="keepLocalCopy(copy)"
+      />
+    </label>
+  </div>
+  @if (!install.installed()) {
+    <div class="setting">
+      <span>
+        Installer l’application
+        @if (!install.available()) {
+          <small class="hint field-hint">
+            Dans le menu du navigateur : « Installer l’application » ou « Ajouter à l’écran d’accueil ».
+          </small>
+        }
+      </span>
+      @if (install.available()) {
+        <button class="nz-button nz-button-secondary" type="button" (click)="install.install()">
+          Installer
+        </button>
+      }
+    </div>
+  }
   <div class="nz-alert nz-alert-success" role="status">{{ message() }}</div>
+  <div class="nz-alert nz-alert-error" role="alert">{{ error() }}</div>
 </div>
 @if (changing()) {
   <vault-change-password-dialog (closed)="close($event)" />

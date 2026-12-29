@@ -32,13 +32,17 @@ export class VaultSync {
   private readonly storage = inject(VaultStorage);
   private readonly notifications = inject(Notifications);
   private readonly record = signal<SyncRecord | null>(null);
-  private readonly loaded = this.load();
   private running: Promise<void> | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
 
   readonly state = signal<SyncState>('off');
   readonly failure = signal('');
   readonly user = signal<IdentityUser | null>(null);
+  readonly linked = computed(() => this.record() !== null);
+  /** Faux si le coffre ne doit pas rester sur cet appareil après le verrouillage. */
+  readonly localCopy = signal(true);
+  // Après les signaux que la lecture remplit.
+  private readonly loaded = this.load();
   readonly syncedAt = computed(() => this.record()?.syncedAt ?? null);
   /** Vrai si l'appareil a des changements que Drive n'a pas confirmés. */
   readonly pending = computed(() => {
@@ -46,6 +50,8 @@ export class VaultSync {
     const record = this.record();
     return envelope !== null && record !== null && !isSameMark(markOf(envelope), record.base);
   });
+  /** Vrai si verrouiller maintenant perdrait des changements. */
+  readonly unsaved = computed(() => this.pending() && !this.localCopy());
 
   constructor() {
     let wasUnlocked = false;
@@ -59,6 +65,9 @@ export class VaultSync {
     window.addEventListener('online', () => void this.sync());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') void this.sync();
+    });
+    window.addEventListener('beforeunload', (event) => {
+      if (this.unsaved()) event.preventDefault();
     });
   }
 
@@ -91,37 +100,65 @@ export class VaultSync {
 
   /**
    * Relie l'appareil au compte connecté. Sinon, part vers la connexion Google et renvoie false :
-   * `resumeLinking` termine au retour.
+   * `resumeLinking` termine au retour. `keepCopy` ne compte que si
+   * l'appareil n'a pas encore de coffre.
    */
-  async link(canRedirect = true) {
+  async link(keepCopy = true, canRedirect = true) {
     await this.loaded;
     const { authenticated, user, driveConnected } = await this.api.session();
     if (!authenticated || !user || !driveConnected) {
       if (!canRedirect) return false;
-      sessionStorage.setItem(linkingKey, '1');
+      sessionStorage.setItem(linkingKey, keepCopy ? 'copy' : 'no-copy');
       this.api.redirect(authenticated ? 'drive' : 'google');
       return false;
     }
     this.user.set(user);
     const known = this.record();
-    if (known && known.userId !== user.id) {
+    const blank = (await this.storage.read()) === undefined;
+    // Sans coffre sur l'appareil, changer de compte ne mélange rien.
+    if (known && known.userId !== user.id && !blank) {
       this.state.set('other-account');
       return false;
     }
-    if (!known) await this.save({ userId: user.id, base: null, syncedAt: null });
+    if (blank && !keepCopy) {
+      await this.storage.setLocalCopy(false, null);
+      this.localCopy.set(false);
+    }
+    if (known?.userId !== user.id) await this.save({ userId: user.id, base: null, syncedAt: null });
     void this.sync();
     return true;
   }
 
   /** Au retour de Google, termine le lien demandé avant le départ. */
   async resumeLinking() {
-    if (!sessionStorage.getItem(linkingKey)) return false;
+    const choice = sessionStorage.getItem(linkingKey);
+    if (!choice) return false;
     sessionStorage.removeItem(linkingKey);
-    return this.link(false);
+    return this.link(choice === 'copy', false);
   }
 
   reconnect() {
-    this.api.redirect(this.state() === 'drive-refused' ? 'drive' : 'google');
+    // Quitter la page perdrait les changements : se connecter dans un autre onglet.
+    this.api.redirect(this.state() === 'drive-refused' ? 'drive' : 'google', this.unsaved());
+  }
+
+  /**
+   * Garde ou efface la copie du coffre ouvert sur cet appareil. Elle n'est effacée qu'une fois la
+   * dernière version confirmée dans Drive. Renvoie false si ce n'est pas le cas.
+   */
+  async keepLocalCopy(keep: boolean) {
+    await this.loaded;
+    if (!keep) {
+      await this.sync();
+      if (this.state() !== 'synced' || this.pending()) return false;
+    }
+    const envelope = this.session.envelope();
+    if (!envelope) throw new VaultError('locked');
+    // Échoue si le coffre a changé depuis la confirmation de Drive.
+    await this.storage.setLocalCopy(keep, envelope);
+    this.localCopy.set(keep);
+    if (keep) void navigator.storage?.persist?.();
+    return true;
   }
 
   async logout() {
@@ -130,8 +167,17 @@ export class VaultSync {
     if (this.record()) this.state.set('signed-out');
   }
 
+  /** Vrai si cet appareil ne garde pas de copie : son coffre doit alors venir de Drive. */
+  async needsDownload() {
+    // Un autre onglet a pu changer ce choix.
+    this.localCopy.set(await this.storage.hasLocalCopy());
+    return !this.localCopy();
+  }
+
   /** Récupère le coffre de Drive sur un appareil qui n'en a pas. Renvoie false s'il n'existe pas. */
   async download() {
+    // Un envoi encore en cours au verrouillage changerait la base sous le fichier relu ici.
+    await this.running;
     const { data } = await this.api.read();
     if (data === null) return false;
     const envelope = parseEnvelope(data);
@@ -165,6 +211,7 @@ export class VaultSync {
 
   private async load() {
     try {
+      this.localCopy.set(await this.storage.hasLocalCopy());
       this.record.set((await this.storage.readSync()) ?? null);
     } catch (error) {
       // Le verrou signale déjà un stockage inaccessible.

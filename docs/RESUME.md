@@ -27,10 +27,21 @@
   latest change wins and the other password goes to the history. If both sides changed and the vault
   keys differ, the user enters the password of the Drive vault, whose master password then wins
   unless only this device changed it since `base`.
-- The service worker, CSV import, encrypted export and the local-copy option do not exist yet.
+- The local-copy choice lives next to the file in IndexedDB and changes with it in one transaction.
+  Without a copy, `VaultStorage` holds the encrypted file in the tab's memory until the lock, and the
+  lock screen downloads it again. `VaultSync.unsaved` drives the warning before a lock loses changes;
+  Google then opens in another tab. The copy is erased only after Drive confirms the same file.
+- `src/pwa/sw.js` serves the public build files from one versioned cache; everything else, including
+  Nicolabz Identity, goes to the network. `scripts/build-offline.js` lists and hashes the files after
+  each build. `core/app-update.ts` offers a new version and reloads only when the user asks.
+- An export is the encrypted envelope itself (`core/vault-export.ts`). On a blank device it becomes the
+  vault; in an open vault, `restoreBackup` adds back missing entries and keeps the latest versions.
+- `domain/csv-import.ts` parses exports by column name, skips duplicates and rows without a password,
+  and the dialog shows a preview without passwords.
 - `index.html` loads the copied design-system files. `src/nicolabz.d.ts` types the two
   global scripts, and `shared/theme-toggle.ts` and `layout/header.ts` connect them.
 - `scripts/preview.js` serves the production build with the target Content Security Policy.
   Vitest covers the routes, encryption, session and domain rules; Playwright checks every
   screen and the vault life cycle on that server, and that copying never puts a password in the page.
-  `e2e/identity.ts` imitates Nicolabz Identity to test several devices.
+  `e2e/identity.ts` imitates Nicolabz Identity to test several devices. Service workers are blocked in
+  browser tests except `pwa.spec.ts` and `shell.spec.ts`, because Playwright cannot intercept their requests.

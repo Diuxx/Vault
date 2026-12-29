@@ -44,6 +44,7 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 52px;
+  padding: 6px 0;
 }
 
 .setting + .setting {
@@ -235,5 +236,52 @@
   > form {
     box-sizing: border-box;
     width: 100%;
+  }
+}
+
+.backup-panel + .backup-panel {
+  margin-top: 16px;
+}
+
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.setting small {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.gate .nz-sign-in-card .nz-choice {
+  text-align: left;
+}
+
+.import-list {
+  display: grid;
+  gap: 8px;
+  max-height: 40vh;
+  margin: 14px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+
+  small {
+    margin: 0;
+  }
+
+  li {
+    display: grid;
+    overflow-wrap: anywhere;
   }
 }

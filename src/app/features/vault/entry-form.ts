@@ -58,7 +58,7 @@ export class EntryForm implements OnInit {
       const id = this.entry()?.id ?? crypto.randomUUID();
       await this.session.update((content) => saveEntry(content, id, draft, new Date().toISOString()));
       this.closed.emit();
-      this.notifications.show('Enregistré sur cet appareil.', { variant: 'success' });
+      this.notifications.show('Enregistré.', { variant: 'success' });
     } catch (error) {
       this.error.set(describeError(error));
     } finally {

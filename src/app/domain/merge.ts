@@ -1,4 +1,4 @@
-import { Deletion, OldPassword, VaultContent, VaultEntry } from './vault-content';
+import { Deletion, OldPassword, restoreEntry, VaultContent, VaultEntry } from './vault-content';
 
 /**
  * Réunit deux versions d'un coffre. Pour chaque entrée, la modification la plus récente gagne et
@@ -23,6 +23,18 @@ export function mergeContents(a: VaultContent, b: VaultContent): VaultContent {
     else deletions.delete(entry.id);
   }
   return { entries: [...entries.values()], deletions: [...deletions.values()] };
+}
+
+/**
+ * Ajoute au coffre ouvert les entrées d'une sauvegarde. Une entrée supprimée depuis revient ;
+ * une entrée présente des deux côtés garde sa version la plus récente.
+ */
+export function restoreBackup(content: VaultContent, backup: VaultContent, now: string): VaultContent {
+  const kept = new Set(content.entries.map((entry) => entry.id));
+  const missing = backup.entries.filter((entry) => !kept.has(entry.id));
+  const restored = missing.reduce((result, entry) => restoreEntry(result, entry, now), content);
+  // Les suppressions de la sauvegarde ne doivent rien retirer du coffre.
+  return mergeContents(restored, { entries: backup.entries, deletions: [] });
 }
 
 /** Compare deux contenus, sans tenir compte de l'ordre des entrées ni de celui des champs. */

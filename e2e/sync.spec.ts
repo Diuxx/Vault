@@ -225,3 +225,175 @@ test('se déconnecte de Google et garde le coffre', async ({ browser }) => {
   await expect(page.getByText('Déconnecté de Google, aussi dans')).toBeVisible();
   await expect(page).toHaveURL('/coffre');
 });
+
+/** Tout ce que l'appareil garde, hors fichiers publics de l'application. */
+const readDevice = (page: Page) =>
+  page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open('vault');
+      request.onsuccess = () => resolve(request.result);
+    });
+    const store = database.transaction('files').objectStore('files');
+    const all = (request: IDBRequest) =>
+      new Promise<any[]>((resolve) => (request.onsuccess = () => resolve(request.result)));
+    const [keys, values] = await Promise.all([all(store.getAllKeys()), all(store.getAll())]);
+    database.close();
+    const web = JSON.stringify([{ ...localStorage }, { ...sessionStorage }]);
+    return { keys, text: JSON.stringify(values) + web };
+  });
+
+async function deviceWithoutCopy(browser: Browser) {
+  const device = await openDevice(browser);
+  await device.page.getByLabel('Garder une copie sur cet appareil').uncheck();
+  await device.page.getByRole('button', { name: 'Se connecter avec Google' }).click();
+  return device;
+}
+
+async function expectNoVault(page: Page) {
+  const { keys, text } = await readDevice(page);
+  expect(keys).not.toContain('vault');
+  expect(text).not.toContain('argon2id');
+  expect(text).not.toContain(identity.document.data.content.data);
+}
+
+test('ne laisse rien du coffre sur un appareil sans copie', async ({ browser }) => {
+  const first = await firstDevice(browser);
+  await addEntry(first.page, 'Banque Horizon', 'secret-fictif-1');
+  await synced(first.page);
+
+  const { page, context } = await deviceWithoutCopy(browser);
+  await unlock(page, masterPassword);
+  await expect(row(page, 'Banque Horizon')).toBeVisible();
+  await addEntry(page, 'Forum vélo', 'secret-velo');
+  await synced(page);
+  await expectNoVault(page);
+  await page.getByRole('button', { name: 'Verrouiller le coffre' }).click();
+  await expect(page.getByRole('button', { name: 'Déverrouiller' })).toBeVisible();
+  await expectNoVault(page);
+
+  // Après un rechargement, le coffre revient de Drive.
+  await page.reload();
+  await unlock(page, masterPassword);
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Verrouiller le coffre' }).click();
+
+  // Sans réseau, il ne s'ouvre pas et l'application dit pourquoi.
+  await context.unroute('http://localhost:3000/**');
+  await context.route('http://localhost:3000/**', (route) => route.abort());
+  await page.reload();
+  await expect(page.getByText('La connexion à Nicolabz Identity a échoué.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Déverrouiller' })).toBeHidden();
+  await context.unroute('http://localhost:3000/**');
+  await identity.connect(context);
+  await page.getByRole('button', { name: 'Récupérer le coffre' }).click();
+  await unlock(page, masterPassword);
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+});
+
+test('crée un premier coffre sans copie locale', async ({ browser }) => {
+  const { page } = await deviceWithoutCopy(browser);
+  await fillNewVault(page);
+  await synced(page);
+  expect(identity.writes).toBe(1);
+  await expectNoVault(page);
+});
+
+test('prévient avant de perdre un changement sans copie locale', async ({ browser }) => {
+  const { page, context } = await deviceWithoutCopy(browser);
+  await fillNewVault(page);
+  await synced(page);
+  await context.unroute('http://localhost:3000/**');
+  await context.route('http://localhost:3000/**', (route) => route.abort());
+  await addEntry(page, 'Forum vélo', 'secret-velo');
+  await expect(page.getByRole('main').getByText('Hors ligne, à envoyer')).toBeVisible();
+  const lock = page.getByRole('button', { name: 'Verrouiller le coffre' });
+  await lock.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Rester ouvert' }).click();
+  await expect(row(page, 'Forum vélo')).toBeVisible();
+
+  // Dès que l'envoi réussit, le verrouillage demandé se fait tout seul.
+  await lock.click();
+  await expect(dialog).toBeVisible();
+  await context.unroute('http://localhost:3000/**');
+  await identity.connect(context, true);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page).toHaveURL('/verrou');
+  await unlock(page, masterPassword);
+  await expect(row(page, 'Forum vélo')).toBeVisible();
+});
+
+test('se reconnecte dans un autre onglet sans perdre un changement non copié', async ({ browser }) => {
+  const { page, context, session } = await deviceWithoutCopy(browser);
+  await fillNewVault(page);
+  await synced(page);
+  session.signedIn = false;
+  await addEntry(page, 'Forum vélo', 'secret-velo');
+  await page.getByRole('link', { name: 'Voir pourquoi' }).click();
+  const opening = context.waitForEvent('page');
+  await page.getByRole('button', { name: 'Se reconnecter à Google' }).click();
+  const tab = await opening;
+  await expect(tab.getByRole('heading', { level: 1 })).toHaveText('Coffre verrouillé');
+  await tab.close();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByRole('main').getByText(/^Synchronisé le/)).toBeVisible();
+  expect(identity.writes).toBe(2);
+});
+
+test('change le choix de la copie dans les réglages', async ({ browser }) => {
+  const { page, context } = await firstDevice(browser);
+  await addEntry(page, 'Banque Horizon', 'secret-fictif-1');
+  await synced(page);
+  await page.getByLabel('Compte et réglages').click();
+  await page.getByRole('link', { name: 'Réglages' }).click();
+  const choice = page.getByRole('switch', { name: 'Garder une copie sur cet appareil' });
+  await expect(choice).toBeChecked();
+
+  // Hors ligne, Drive ne confirme rien : la copie doit rester.
+  await context.unroute('http://localhost:3000/**');
+  await context.route('http://localhost:3000/**', (route) => route.abort());
+  await choice.click();
+  await expect(page.getByText('La copie est gardée')).toBeVisible();
+  await expect(choice).toBeChecked();
+  expect((await readDevice(page)).keys).toContain('vault');
+
+  await context.unroute('http://localhost:3000/**');
+  await identity.connect(context, true);
+  await choice.click();
+  await expect(page.getByText('Copie effacée.')).toBeVisible();
+  await expect(choice).not.toBeChecked();
+  await expectNoVault(page);
+
+  await choice.click();
+  await expect(page.getByText('Le coffre reste maintenant')).toBeVisible();
+  await page.reload();
+  await unlock(page, masterPassword);
+  await expect(row(page, 'Banque Horizon')).toBeVisible();
+});
+
+test('dit au verrouillage automatique que des changements sont perdus', async ({ browser }) => {
+  const { page, context } = await deviceWithoutCopy(browser);
+  await fillNewVault(page);
+  await synced(page);
+  await context.unroute('http://localhost:3000/**');
+  await context.route('http://localhost:3000/**', (route) => route.abort());
+  await addEntry(page, 'Forum vélo', 'secret-velo');
+  await expect(page.getByRole('main').getByText('Hors ligne, à envoyer')).toBeVisible();
+  await page.clock.install();
+  await page.getByRole('heading', { level: 1 }).click();
+  await page.clock.runFor(5 * 60_000);
+  await expect(page).toHaveURL('/verrou');
+  await expect(page.getByText('Des changements non envoyés à Drive ont été perdus.')).toBeVisible();
+});
+
+test('respecte le refus de la copie après une première connexion abandonnée', async ({ browser }) => {
+  const { page } = await openDevice(browser);
+  await page.getByRole('button', { name: 'Se connecter avec Google' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Créer ton coffre');
+  await page.reload();
+  await page.getByLabel('Garder une copie sur cet appareil').uncheck();
+  await page.getByRole('button', { name: 'Se connecter avec Google' }).click();
+  await fillNewVault(page);
+  await synced(page);
+  await expectNoVault(page);
+});

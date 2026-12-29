@@ -71,7 +71,12 @@
     }
   }
   @if (sync.pending() && sync.state() !== 'syncing') {
-    <p>Des changements de cet appareil ne sont pas encore dans Drive.</p>
+    <p>
+      Des changements de cet appareil ne sont pas encore dans Drive.
+      @if (sync.unsaved()) {
+        Aucune copie n’est gardée ici : verrouiller avant leur envoi les perd.
+      }
+    </p>
   }
   @if (sync.user(); as user) {
     <p>Connecté avec {{ user.email }}. Le coffre s’envoie tout seul après chaque changement.</p>
@@ -87,7 +92,13 @@
       <button class="nz-button nz-button-primary" type="button" (click)="sync.reconnect()">
         Se reconnecter à Google
       </button>
-      <p class="hint field-hint">Le coffre se verrouille pendant la connexion.</p>
+      <p class="hint field-hint">
+        @if (sync.unsaved()) {
+          La connexion s’ouvre dans un autre onglet. Reviens ensuite ici pour envoyer tes changements.
+        } @else {
+          Le coffre se verrouille pendant la connexion.
+        }
+      </p>
     }
     @case ('sync') {
       <button class="nz-button nz-button-secondary" type="button" (click)="sync.sync()">
@@ -96,3 +107,39 @@
     }
   }
 </div>
+<div class="nz-panel nz-panel-compact backup-panel">
+  <div class="nz-panel-header">
+    <svg vaultIcon="file"></svg>
+    <h2>Fichiers</h2>
+  </div>
+  <p>
+    Le fichier de Drive est invisible dans Mon Drive. Garde aussi un export chiffré ailleurs. Il s’ouvre
+    avec le mot de passe maître du jour de l’export.
+  </p>
+  <div class="backup-actions">
+    <button class="nz-button nz-button-secondary" type="button" (click)="export()">
+      <svg vaultIcon="download"></svg> Exporter
+    </button>
+    <button
+      class="nz-button nz-button-secondary"
+      [vaultFilePicker]="exportTypes"
+      (picked)="openExport($event)"
+    >
+      <svg vaultIcon="rotate-ccw"></svg> Restaurer un export
+    </button>
+    <button
+      class="nz-button nz-button-secondary"
+      [vaultFilePicker]="csvTypes"
+      (picked)="csv.set($event)"
+    >
+      <svg vaultIcon="upload"></svg> Importer un CSV
+    </button>
+  </div>
+  <div class="nz-alert nz-alert-error" role="alert">{{ fileError() }}</div>
+</div>
+@if (backup(); as file) {
+  <vault-restore-dialog [file]="file" (closed)="backup.set(null)" />
+}
+@if (csv(); as file) {
+  <vault-csv-dialog [file]="file" (closed)="csv.set(null)" />
+}
