@@ -22,6 +22,16 @@ export interface VaultEnvelope {
   readonly content: EncryptedBlock;
 }
 
+/** Reconnaît une version du fichier sans l'ouvrir : chaque IV ne sert qu'une fois. */
+export interface FileMark {
+  readonly key: string;
+  readonly content: string;
+}
+
+export function markOf(envelope: VaultEnvelope): FileMark {
+  return { key: envelope.key.iv, content: envelope.content.iv };
+}
+
 /** Vérifie un fichier lu avant toute opération. Il peut avoir été abîmé ou modifié. */
 export function parseEnvelope(value: unknown): VaultEnvelope {
   if (!isRecord(value) || value['format'] !== 'vault') throw new VaultError('damaged');

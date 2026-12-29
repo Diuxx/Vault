@@ -1,9 +1,18 @@
 import { Injectable } from '@angular/core';
-import { VaultEnvelope } from '../domain/vault-envelope';
+import { FileMark, VaultEnvelope } from '../domain/vault-envelope';
 import { VaultError } from '../domain/vault-error';
 
 const storeName = 'files';
 const fileKey = 'vault';
+const syncKey = 'sync';
+
+/** Lien entre cet appareil et un compte. Il est stocké en clair : n'y mettre aucun secret. */
+export interface SyncRecord {
+  readonly userId: number;
+  /** Dernier fichier commun à l'appareil et à Drive. */
+  readonly base: FileMark | null;
+  readonly syncedAt: string | null;
+}
 
 /** Garde le fichier chiffré du coffre dans l'IndexedDB de l'appareil. */
 @Injectable({ providedIn: 'root' })
@@ -28,6 +37,14 @@ export class VaultStorage {
       return reading;
     });
     if (conflict) throw new VaultError(previous ? 'changed-elsewhere' : 'already-exists');
+  }
+
+  async readSync() {
+    return (await this.transact('readonly', (store) => store.get(syncKey))) as SyncRecord | undefined;
+  }
+
+  async writeSync(record: SyncRecord): Promise<void> {
+    await this.transact('readwrite', (store) => store.put(record, syncKey));
   }
 
   private async transact(

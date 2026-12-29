@@ -9,7 +9,8 @@ import {
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { VaultSession } from '../../core/vault-session';
-import { describeError } from '../../domain/vault-error';
+import { VaultSync } from '../../core/vault-sync';
+import { describeError, VaultError } from '../../domain/vault-error';
 
 @Component({
   selector: 'vault-unlock-form',
@@ -42,6 +43,7 @@ export class UnlockForm {
   protected readonly error = signal('');
   protected readonly busy = signal(false);
   private readonly session = inject(VaultSession);
+  private readonly sync = inject(VaultSync);
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
   constructor() {
@@ -54,7 +56,7 @@ export class UnlockForm {
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.session.unlock(this.password.value);
+      await this.open(this.password.value);
       this.opened.emit();
     } catch (error) {
       this.error.set(describeError(error));
@@ -62,6 +64,15 @@ export class UnlockForm {
       this.field().nativeElement.focus();
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  private async open(password: string) {
+    try {
+      await this.session.unlock(password);
+    } catch (error) {
+      const wrong = error instanceof VaultError && error.code === 'wrong-password';
+      if (!wrong || !(await this.sync.unlockFromDrive(password))) throw error;
     }
   }
 }

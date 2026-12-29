@@ -21,7 +21,7 @@ export const contentSecurityPolicy = [
   "style-src 'self'",
   "font-src 'self'",
   "img-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'self' https://auth.nicolabz.dev http://localhost:3000",
   "manifest-src 'self'",
   "base-uri 'self'",
   "form-action 'none'",

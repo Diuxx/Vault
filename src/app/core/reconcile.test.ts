@@ -1,0 +1,86 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { emptyContent, saveEntry, VaultContent } from '../domain/vault-content';
+import { markOf } from '../domain/vault-envelope';
+import { DeriveKey } from './argon2';
+import { reconcile } from './reconcile';
+import { createVault, OpenedVault, openVault, updateVault } from './vault-crypto';
+
+// Argon2id a ses propres tests : ici, une dérivation instantanée suffit.
+const derive: DeriveKey = async (text, salt) =>
+  new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text + salt)));
+
+const add = (content: VaultContent, id: string) =>
+  saveEntry(
+    content,
+    id,
+    { title: id, login: '', password: id, site: '', category: 'Perso', notes: '', favorite: false },
+    '2026-12-29T10:00:00.000Z',
+  );
+const edit = (vault: OpenedVault, id: string) => updateVault(vault, add(vault.content, id));
+const rekey = (vault: OpenedVault, password: string) => createVault(password, vault.content, derive);
+const ids = (vault: OpenedVault) => vault.content.entries.map((entry) => entry.id).sort();
+
+let base: OpenedVault;
+beforeAll(async () => {
+  base = await createVault('ancien', emptyContent, derive);
+});
+const run = (local: OpenedVault, remote: OpenedVault, password?: string) =>
+  reconcile(local, remote.envelope, markOf(base.envelope), derive, password);
+
+describe('reconcile', () => {
+  it('ne fait rien si les fichiers sont identiques', async () => {
+    expect(await run(base, base)).toMatchObject({ vault: base, push: false, merged: false });
+  });
+
+  it('envoie quand seul l’appareil a changé', async () => {
+    const local = await edit(base, 'a');
+    expect(await run(local, base)).toMatchObject({ vault: local, push: true, merged: false });
+  });
+
+  it('reçoit sans renvoyer quand seul Drive a changé', async () => {
+    const remote = await edit(base, 'a');
+    const result = await run(base, remote);
+    expect(result).toMatchObject({ push: false, merged: false });
+    expect(result.vault.envelope).toEqual(remote.envelope);
+  });
+
+  it('réunit deux changements', async () => {
+    const result = await run(await edit(base, 'a'), await edit(base, 'b'));
+    expect(ids(result.vault)).toEqual(['a', 'b']);
+    expect(result).toMatchObject({ push: true, merged: true });
+  });
+
+  it('refuse un fichier de Drive abîmé', async () => {
+    const remote = await edit(base, 'a');
+    const content = { ...remote.envelope.content, data: base.envelope.content.data };
+    const file = { ...remote.envelope, content };
+    await expect(reconcile(base, file, null, derive)).rejects.toMatchObject({ code: 'damaged' });
+  });
+
+  it('envoie un nouveau mot de passe maître si Drive n’a pas bougé', async () => {
+    const local = await rekey(base, 'nouveau');
+    expect(await run(local, base)).toMatchObject({ vault: local, push: true });
+  });
+
+  it('demande le mot de passe changé ailleurs, puis l’adopte', async () => {
+    const local = await edit(base, 'a');
+    const remote = await rekey(await edit(base, 'b'), 'nouveau');
+    await expect(run(local, remote)).rejects.toMatchObject({ code: 'other-password' });
+    await expect(run(local, remote, 'faux')).rejects.toMatchObject({ code: 'wrong-password' });
+    const { vault } = await run(local, remote, 'nouveau');
+    expect(ids(await openVault('nouveau', vault.envelope, derive))).toEqual(['a', 'b']);
+  });
+
+  it('garde le mot de passe changé ici si Drive a seulement reçu des entrées', async () => {
+    const local = await rekey(await edit(base, 'a'), 'nouveau');
+    const { vault } = await run(local, await edit(base, 'b'), 'ancien');
+    expect(ids(await openVault('nouveau', vault.envelope, derive))).toEqual(['a', 'b']);
+  });
+
+  it('réunit deux coffres créés séparément, avec le mot de passe de Drive', async () => {
+    const local = await createVault('local', add(emptyContent, 'a'), derive);
+    const remote = await createVault('drive', add(emptyContent, 'b'), derive);
+    const result = await reconcile(local, remote.envelope, null, derive, 'drive');
+    expect(ids(await openVault('drive', result.vault.envelope, derive))).toEqual(['a', 'b']);
+  });
+});

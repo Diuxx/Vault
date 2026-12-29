@@ -1,20 +1,8 @@
 import { expect, Page, test } from '@playwright/test';
-import { createVault, masterPassword, unlock } from './vault';
+import { addEntry, createVault, masterPassword, row, unlock } from './vault';
 
 const secret = 'Vq7!rolet-Mansarde-42';
 
-async function addEntry(page: Page, title: string, password = secret, category = 'Perso') {
-  await page.getByRole('button', { name: 'Ajouter' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Nom').fill(title);
-  await dialog.getByLabel('Identifiant').fill('camille.exemple');
-  await dialog.getByLabel('Mot de passe', { exact: true }).fill(password);
-  await dialog.getByLabel('Catégorie').selectOption(category);
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(dialog).toBeHidden();
-}
-
-const row = (page: Page, title: string) => page.getByRole('listitem').filter({ hasText: title });
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 
 /** Note chaque passage du secret dans la page : textes, attributs et champs. */
@@ -48,7 +36,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('copie sans jamais écrire le mot de passe dans la page', async ({ page }) => {
-  await addEntry(page, 'Banque Horizon');
+  await addEntry(page, 'Banque Horizon', secret);
   const leaks = await watchForSecret(page);
 
   await page.getByRole('button', { name: 'Copier le mot de passe de Banque Horizon' }).click();
@@ -69,7 +57,7 @@ test('copie sans jamais écrire le mot de passe dans la page', async ({ page }) 
 });
 
 test('masque de nouveau le mot de passe affiché', async ({ page }) => {
-  await addEntry(page, 'Banque Horizon');
+  await addEntry(page, 'Banque Horizon', secret);
   await page.clock.install();
   await row(page, 'Banque Horizon').getByRole('button').first().click();
   await page.getByRole('button', { name: 'Afficher le mot de passe' }).click();
@@ -79,7 +67,7 @@ test('masque de nouveau le mot de passe affiché', async ({ page }) => {
 });
 
 test('vide le presse-papiers après le délai', async ({ page }) => {
-  await addEntry(page, 'Banque Horizon');
+  await addEntry(page, 'Banque Horizon', secret);
   await page.clock.install();
   await page.getByRole('button', { name: 'Copier le mot de passe de Banque Horizon' }).click();
   await expect(page.getByText('Mot de passe copié.')).toBeVisible();
@@ -90,7 +78,7 @@ test('vide le presse-papiers après le délai', async ({ page }) => {
 });
 
 test('attend le retour sur Vault pour vider le presse-papiers', async ({ page }) => {
-  await addEntry(page, 'Banque Horizon');
+  await addEntry(page, 'Banque Horizon', secret);
   await page.clock.install();
   await page.getByRole('button', { name: 'Copier le mot de passe de Banque Horizon' }).click();
   await expect(page.getByText('Mot de passe copié.')).toBeVisible();
@@ -106,7 +94,7 @@ test('attend le retour sur Vault pour vider le presse-papiers', async ({ page })
 });
 
 test('modifie, garde l’ancien mot de passe, supprime et annule', async ({ page }) => {
-  await addEntry(page, 'Banque Horizon');
+  await addEntry(page, 'Banque Horizon', secret);
   await row(page, 'Banque Horizon').getByRole('button').first().click();
   await page.getByRole('button', { name: 'Modifier' }).click();
   const dialog = page.getByRole('dialog');
@@ -146,7 +134,7 @@ test('cherche et filtre', async ({ page }) => {
 });
 
 test('verrouille après cinq minutes sans activité', async ({ page }) => {
-  await addEntry(page, 'Banque Horizon');
+  await addEntry(page, 'Banque Horizon', secret);
   await page.clock.install();
   // Un geste remet le délai à zéro.
   await page.getByRole('heading', { level: 1 }).click();

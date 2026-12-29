@@ -1,5 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Notifications } from '../../core/notifications';
+import { SyncStatus } from '../../core/sync-status';
 import { VaultSession } from '../../core/vault-session';
 import { availableFilters, EntryFilter, findEntries } from '../../domain/entry-search';
 import { deleteEntry, restoreEntry, VaultContent, VaultEntry } from '../../domain/vault-content';
@@ -12,12 +14,13 @@ import { EntrySheet } from './entry-sheet';
 
 @Component({
   selector: 'vault-vault-page',
-  imports: [Icon, CopyButton, EntrySheet, EntryForm],
+  imports: [RouterLink, Icon, CopyButton, EntrySheet, EntryForm],
   templateUrl: './vault-page.component.html',
 })
 export class VaultPage {
   private readonly session = inject(VaultSession);
   private readonly notifications = inject(Notifications);
+  protected readonly status = inject(SyncStatus);
   protected readonly toneClass = toneClass;
 
   protected readonly entries = computed(() => this.session.content().entries);
@@ -31,7 +34,7 @@ export class VaultPage {
   protected readonly found = computed(() => findEntries(this.entries(), this.query(), this.filter()));
   protected readonly summary = computed(() => {
     const count = this.entries().length;
-    return `${count} entrée${count > 1 ? 's' : ''}, sur cet appareil seulement.`;
+    return `${count} entrée${count > 1 ? 's' : ''}.`;
   });
 
   /** Fenêtre ouverte. Un formulaire sans `id` crée une entrée. */

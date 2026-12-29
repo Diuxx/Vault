@@ -6,6 +6,28 @@
         <section class="nz-sign-in-card">
           <span class="nz-sign-in-mark"><svg vaultIcon="lock-keyhole"></svg></span>
           @switch (state()) {
+            @case ('welcome') {
+              <h1>Vault</h1>
+              <p>Tes mots de passe, chiffrés avant de quitter ton appareil.</p>
+              <button
+                class="nz-button nz-button-primary nz-control-lg"
+                type="button"
+                [disabled]="busy()"
+                (click)="connect()"
+              >
+                Se connecter avec Google
+              </button>
+              <button
+                class="nz-button nz-button-secondary nz-control-lg"
+                type="button"
+                (click)="state.set('missing')"
+              >
+                Continuer sans compte
+              </button>
+              <p class="hint">
+                Google donne accès au fichier chiffré. Seul ton mot de passe maître l’ouvre.
+              </p>
+            }
             @case ('missing') {
               <vault-create-form (opened)="enter()" />
             }
@@ -23,6 +45,7 @@
               <h1>Vault</h1>
             }
           }
+          <div class="nz-alert nz-alert-error" role="alert">{{ error() }}</div>
         </section>
         <p class="hint">Version de développement. N’y mets aucun vrai mot de passe.</p>
       </div>

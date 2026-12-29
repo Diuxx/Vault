@@ -39,6 +39,28 @@ guaranteed: Firefox and Safari can require a click, and a system clipboard histo
 The vault locks after 5 minutes without activity; an unsaved form is then lost. Both delays can be
 changed in the settings.
 
+## Google Drive
+
+Vault stores one encrypted file per Google account through Nicolabz Identity. An administrator first
+declares it at `https://auth.nicolabz.dev/admin/applications`:
+
+| Setting | Value |
+| --- | --- |
+| ID | `vault` |
+| Origins | `https://vault.nicolabz.dev` |
+| `requiresDrive` | Enabled |
+| `multiple` | Disabled |
+
+For local development, run Nicolabz Identity on `http://localhost:3000` and declare
+`http://localhost:4200` and `http://localhost:4180` there. Production refuses `localhost` origins.
+
+Connect from the first screen, or later from **Sauvegarde**. Signing in leaves the page, so the vault
+locks. Changes made offline are sent when the network returns while the vault is unlocked, or at the
+next unlock. Signing out of Google also signs out of the other Nicolabz applications; the local vault
+stays on the device.
+
+The encrypted file must stay below 1 MiB, about 1,500 entries.
+
 ## Update the design system
 
 With `nicolabz-design-system` cloned next to this repository:

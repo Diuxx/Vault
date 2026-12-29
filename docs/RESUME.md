@@ -18,9 +18,19 @@
 - `core/vault-lock.ts` locks after inactivity. It compares clock times because timers stop in sleep.
 - `core/settings.ts` keeps non-secret device settings in `localStorage`, in plain text.
 - `core/notifications.ts` moves the toast region into the open modal dialog, which would hide it.
-- The backup screen is empty. Google sign-in, synchronization and the service worker do not exist yet.
+- `core/identity-api.ts` calls Nicolabz Identity: `http://localhost:3000` on `localhost`,
+  `https://auth.nicolabz.dev` elsewhere. Nothing is called before the user asks to connect.
+- `core/vault-sync.ts` exchanges the encrypted file after unlocking, after each change, and when the
+  network or the page comes back. IndexedDB keeps the linked user id and the last file common to the
+  device and Drive (`base`, identified by its IVs). A device never sends to another account.
+- `core/reconcile.ts` chooses what to keep and send; `domain/merge.ts` merges entry by entry. The
+  latest change wins and the other password goes to the history. If both sides changed and the vault
+  keys differ, the user enters the password of the Drive vault, whose master password then wins
+  unless only this device changed it since `base`.
+- The service worker, CSV import, encrypted export and the local-copy option do not exist yet.
 - `index.html` loads the copied design-system files. `src/nicolabz.d.ts` types the two
   global scripts, and `shared/theme-toggle.ts` and `layout/header.ts` connect them.
 - `scripts/preview.js` serves the production build with the target Content Security Policy.
   Vitest covers the routes, encryption, session and domain rules; Playwright checks every
   screen and the vault life cycle on that server, and that copying never puts a password in the page.
+  `e2e/identity.ts` imitates Nicolabz Identity to test several devices.

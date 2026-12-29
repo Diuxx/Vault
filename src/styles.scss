@@ -216,3 +216,24 @@
 .nz-dialog .nz-form-panel .nz-choice input {
   margin: 0;
 }
+
+.gate .nz-sign-in-card .hint {
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.backup-panel {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+
+  > * {
+    margin: 0;
+  }
+
+  > .nz-alert,
+  > form {
+    box-sizing: border-box;
+    width: 100%;
+  }
+}

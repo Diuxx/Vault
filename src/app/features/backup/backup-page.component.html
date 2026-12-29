@@ -1,11 +1,98 @@
 <div class="nz-page-header">
   <div>
     <h1>Sauvegarde</h1>
-    <p>Seul du contenu chiffré quittera ton appareil.</p>
+    <p>Seul du contenu chiffré quitte ton appareil.</p>
   </div>
 </div>
-<div class="nz-panel nz-empty-state">
-  <svg vaultIcon="cloud" class="nz-icon-lg"></svg>
-  <h2>Google Drive n’est pas relié</h2>
-  <p>La synchronisation et l’export chiffré arrivent plus tard.</p>
+<div class="nz-panel nz-panel-compact backup-panel">
+  <div class="nz-panel-header">
+    <svg vaultIcon="cloud"></svg>
+    <h2>Google Drive</h2>
+  </div>
+  @switch (sync.state()) {
+    @case ('off') {
+      <p>
+        Relie ton compte Google pour garder une copie chiffrée du coffre et la retrouver sur tes autres
+        appareils.
+      </p>
+    }
+    @case ('syncing') {
+      <div class="nz-alert nz-alert-info" role="status">Synchronisation en cours…</div>
+    }
+    @case ('synced') {
+      <div class="nz-alert nz-alert-success" role="status">Synchronisé le {{ lastSync() }}.</div>
+    }
+    @case ('unreachable') {
+      <div class="nz-alert nz-alert-warning" role="status">
+        Hors ligne, ou Nicolabz Identity ne répond pas. Le coffre reste utilisable et l’envoi reprendra
+        tout seul.
+      </div>
+    }
+    @case ('signed-out') {
+      <div class="nz-alert nz-alert-warning" role="status">
+        Tu n’es plus connecté à Google. Le coffre reste utilisable, mais rien n’est envoyé.
+      </div>
+    }
+    @case ('drive-refused') {
+      <div class="nz-alert nz-alert-warning" role="status">
+        Google a retiré l’accès à Drive, ou il a expiré. Autorise-le de nouveau pour reprendre l’envoi.
+      </div>
+    }
+    @case ('other-account') {
+      <div class="nz-alert nz-alert-error" role="status">
+        Ce coffre est relié à un autre compte Google que {{ sync.user()?.email }}. Rien n’a été envoyé.
+        Reconnecte-toi avec le bon compte.
+      </div>
+    }
+    @case ('other-password') {
+      <div class="nz-alert nz-alert-warning" role="status">
+        Le coffre de Drive s’ouvre avec un autre mot de passe maître. Entre-le pour réunir les deux
+        coffres. Aucune entrée n’est effacée.
+      </div>
+      <form class="nz-form-panel" (submit)="unite($event)">
+        <label class="nz-field-label" for="remote-password"
+          >Mot de passe maître du coffre de Drive</label
+        >
+        <input
+          id="remote-password"
+          type="password"
+          autocomplete="off"
+          required
+          [formControl]="remotePassword"
+        />
+        <div class="nz-alert nz-alert-error" role="alert">{{ error() }}</div>
+        <button class="nz-button nz-button-primary" [disabled]="busy()">
+          {{ busy() ? 'Ouverture…' : 'Réunir les coffres' }}
+        </button>
+      </form>
+    }
+    @case ('failed') {
+      <div class="nz-alert nz-alert-error" role="status">{{ sync.failure() }}</div>
+    }
+  }
+  @if (sync.pending() && sync.state() !== 'syncing') {
+    <p>Des changements de cet appareil ne sont pas encore dans Drive.</p>
+  }
+  @if (sync.user(); as user) {
+    <p>Connecté avec {{ user.email }}. Le coffre s’envoie tout seul après chaque changement.</p>
+  }
+  @switch (action()) {
+    @case ('link') {
+      <button class="nz-button nz-button-primary" type="button" [disabled]="busy()" (click)="link()">
+        Se connecter avec Google
+      </button>
+      <p class="hint field-hint">Le coffre se verrouille pendant la connexion.</p>
+    }
+    @case ('reconnect') {
+      <button class="nz-button nz-button-primary" type="button" (click)="sync.reconnect()">
+        Se reconnecter à Google
+      </button>
+      <p class="hint field-hint">Le coffre se verrouille pendant la connexion.</p>
+    }
+    @case ('sync') {
+      <button class="nz-button nz-button-secondary" type="button" (click)="sync.sync()">
+        <svg vaultIcon="refresh-cw"></svg> Synchroniser
+      </button>
+    }
+  }
 </div>

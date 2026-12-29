@@ -35,7 +35,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         expect(overflow, heading).toBe(0);
       };
       await page.goto('/');
-      await check('Créer ton coffre');
+      await check('Vault');
       await createVault(page);
       for (const { link, heading } of pages) {
         await page.getByRole('navigation').getByRole('link', { name: link }).click();

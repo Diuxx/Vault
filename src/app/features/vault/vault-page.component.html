@@ -1,7 +1,12 @@
 <div class="nz-page-header">
   <div>
     <h1>Mots de passe</h1>
-    <p role="status">{{ summary() }}</p>
+    <p>
+      {{ summary() }} {{ status.label() }}.
+      @if (status.needsAction()) {
+        <a routerLink="/sauvegarde">Voir pourquoi</a>
+      }
+    </p>
   </div>
   <div class="nz-page-actions">
     <button class="nz-button nz-button-primary" type="button" (click)="view.set({ kind: 'form' })">

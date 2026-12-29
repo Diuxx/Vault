@@ -10,6 +10,9 @@
   }
 </nav>
 <div class="nz-header-actions">
+  <span class="nz-status-indicator" [attr.data-state]="status.tone()">
+    <span class="nz-status-dot" aria-hidden="true"></span> {{ status.label() }}
+  </span>
   <button
     class="nz-button nz-button-secondary nz-icon-button"
     type="button"
@@ -25,13 +28,23 @@
     </summary>
     <div class="nz-dropdown-panel">
       <div class="nz-profile-heading">
-        <strong>Aucun compte</strong>
-        <small>Google n’est pas encore relié</small>
+        @if (sync.user(); as user) {
+          <strong>{{ user.name ?? 'Compte Google' }}</strong>
+          <small>{{ user.email }}</small>
+        } @else {
+          <strong>Aucun compte connecté</strong>
+        }
+        <small>{{ status.label() }}</small>
       </div>
       <hr />
       <a routerLink="/reglages" routerLinkActive ariaCurrentWhenActive="page">
         <svg vaultIcon="settings"></svg>Réglages
       </a>
+      @if (sync.user()) {
+        <button type="button" (click)="logout()">
+          <svg vaultIcon="log-out"></svg>Se déconnecter de Google
+        </button>
+      }
     </div>
   </details>
 </div>

@@ -1,7 +1,9 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { emptyContent, VaultContent } from '../domain/vault-content';
+import { FileMark, VaultEnvelope } from '../domain/vault-envelope';
 import { VaultError } from '../domain/vault-error';
 import { DERIVE_KEY } from './key-derivation';
+import { reconcile, Reconciliation } from './reconcile';
 import { createVault, OpenedVault, openVault, reopenVault, updateVault } from './vault-crypto';
 import { VaultStorage } from './vault-storage';
 
@@ -15,6 +17,9 @@ export class VaultSession {
 
   readonly unlocked = computed(() => this.opened() !== null);
   readonly content = computed(() => this.opened()?.content ?? emptyContent);
+
+  /** Fichier chiffré du coffre ouvert. */
+  readonly envelope = computed(() => this.opened()?.envelope ?? null);
 
   async exists() {
     return (await this.storage.read()) !== undefined;
@@ -42,6 +47,27 @@ export class VaultSession {
       await this.storage.replace(latest.envelope, next.envelope);
       return next;
     });
+  }
+
+  /** Réunit le coffre ouvert et celui de Drive, puis enregistre le résultat sur l'appareil. */
+  async reconcile(file: unknown, base: FileMark | null, password?: string) {
+    let result: Reconciliation | undefined;
+    await this.write(async (vault) => {
+      const latest = await this.readLatest(vault);
+      result = await reconcile(latest, file, base, this.deriveKey, password);
+      if (result.vault !== latest) {
+        await this.storage.replace(latest.envelope, result.vault.envelope);
+      }
+      return result.vault;
+    });
+    return result!;
+  }
+
+  /** Remplace un coffre verrouillé par `file`, seulement si `password` ouvre bien ce dernier. */
+  async unlockWith(password: string, file: unknown, stored: VaultEnvelope) {
+    const vault = await openVault(password, file, this.deriveKey);
+    await this.storage.replace(stored, vault.envelope);
+    this.opened.set(vault);
   }
 
   /** Change aussi la clé du coffre : une ancienne copie et son mot de passe n'ouvrent pas la suite. */

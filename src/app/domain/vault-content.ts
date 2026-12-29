@@ -59,23 +59,33 @@ export function saveEntry(
   now: string,
 ): VaultContent {
   const previous = content.entries.find((entry) => entry.id === id);
+  const updatedAt = laterThan(previous?.updatedAt, now);
   let history = previous?.history ?? [];
   if (previous && previous.password !== draft.password) {
-    history = [{ password: previous.password, replacedAt: now }, ...history];
+    history = [{ password: previous.password, replacedAt: updatedAt }, ...history];
   }
-  return putEntry(content, { ...draft, id, updatedAt: now, history });
+  return putEntry(content, { ...draft, id, updatedAt, history });
 }
 
 export function deleteEntry(content: VaultContent, id: string, now: string): VaultContent {
+  const previous = content.entries.find((entry) => entry.id === id);
+  const deletedAt = laterThan(previous?.updatedAt, now);
   return {
     entries: content.entries.filter((entry) => entry.id !== id),
-    deletions: [...content.deletions.filter((item) => item.id !== id), { id, deletedAt: now }],
+    deletions: [...content.deletions.filter((item) => item.id !== id), { id, deletedAt }],
   };
 }
 
 /** Annule une suppression. La nouvelle date fait gagner l'entrée sur une suppression déjà envoyée. */
 export function restoreEntry(content: VaultContent, entry: VaultEntry, now: string): VaultContent {
-  return putEntry(content, { ...entry, updatedAt: now });
+  const deletion = content.deletions.find((item) => item.id === entry.id);
+  return putEntry(content, { ...entry, updatedAt: laterThan(deletion?.deletedAt, now) });
+}
+
+/** Un appareil à l'heure en retard doit quand même pouvoir remplacer ce qu'il a sous les yeux. */
+function laterThan(previous: string | undefined, now: string) {
+  if (!previous || now > previous) return now;
+  return new Date(Date.parse(previous) + 1).toISOString();
 }
 
 function putEntry(content: VaultContent, entry: VaultEntry): VaultContent {

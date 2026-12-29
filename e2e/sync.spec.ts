@@ -1,0 +1,227 @@
+import { Browser, expect, Page, test } from '@playwright/test';
+import { FakeIdentity } from './identity';
+import { addEntry, createVault, fillNewVault, masterPassword, row, unlock } from './vault';
+
+let identity: FakeIdentity;
+test.beforeEach(() => {
+  identity = new FakeIdentity();
+});
+
+async function openDevice(browser: Browser, signedIn = false) {
+  const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  const session = await identity.connect(context, signedIn);
+  const page = await context.newPage();
+  await page.goto('/');
+  return { context, page, session };
+}
+
+const synced = (page: Page) =>
+  expect(page.getByRole('main').getByText('Synchronisé.', { exact: false })).toBeVisible();
+
+/** Premier appareil : connexion, création du coffre et premier envoi. */
+async function firstDevice(browser: Browser) {
+  const device = await openDevice(browser);
+  await device.page.getByRole('button', { name: 'Se connecter avec Google' }).click();
+  await fillNewVault(device.page);
+  await synced(device.page);
+  return device;
+}
+
+async function secondDevice(browser: Browser) {
+  const device = await openDevice(browser);
+  await device.page.getByRole('button', { name: 'Se connecter avec Google' }).click();
+  await unlock(device.page, masterPassword);
+  await synced(device.page);
+  return device;
+}
+
+async function syncNow(page: Page) {
+  await page.getByRole('navigation').getByRole('link', { name: 'Sauvegarde' }).click();
+  await page.getByRole('button', { name: 'Synchroniser' }).click();
+  await expect(page.getByRole('main').getByText(/^Synchronisé le/)).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Coffre' }).click();
+}
+
+async function editPassword(page: Page, title: string, password: string) {
+  await row(page, title).getByRole('button').first().click();
+  await page.getByRole('button', { name: 'Modifier' }).click();
+  await page.getByRole('dialog').getByLabel('Mot de passe', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+}
+
+test('récupère le coffre sur un deuxième appareil, sans envoyer de texte lisible', async ({
+  browser,
+}) => {
+  const first = await firstDevice(browser);
+  await expect(first.page).toHaveURL('/coffre');
+  await addEntry(first.page, 'Banque Horizon', 'secret-fictif-1');
+  await synced(first.page);
+  const sent = JSON.stringify(identity.document.data);
+  for (const text of ['Banque', 'secret-fictif', 'camille', masterPassword])
+    expect(sent).not.toContain(text);
+
+  const second = await secondDevice(browser);
+  await expect(row(second.page, 'Banque Horizon')).toBeVisible();
+});
+
+test('réunit deux appareils modifiés hors ligne, sans aucune perte', async ({ browser }) => {
+  const first = await firstDevice(browser);
+  await addEntry(first.page, 'Banque Horizon', 'secret-initial');
+  await synced(first.page);
+  const second = await secondDevice(browser);
+
+  await first.context.setOffline(true);
+  await second.context.setOffline(true);
+  await first.context.unroute('http://localhost:3000/**');
+  await second.context.unroute('http://localhost:3000/**');
+  await editPassword(first.page, 'Banque Horizon', 'secret-telephone');
+  await addEntry(first.page, 'Forum vélo', 'secret-velo');
+  await expect(first.page.getByRole('main').getByText('Hors ligne, à envoyer')).toBeVisible();
+  await editPassword(second.page, 'Banque Horizon', 'secret-ordinateur');
+  await addEntry(second.page, 'Boîte mail', 'secret-mail');
+
+  for (const device of [first, second]) {
+    await identity.connect(device.context, true);
+    await device.context.setOffline(false);
+    await synced(device.page);
+  }
+  await expect(second.page.getByText('Modifications de tes appareils réunies.')).toBeVisible();
+  await syncNow(first.page);
+
+  for (const { page } of [first, second]) {
+    // Le presse-papiers n’est accessible qu’à la fenêtre active.
+    await page.bringToFront();
+    for (const title of ['Banque Horizon', 'Forum vélo', 'Boîte mail']) {
+      await expect(row(page, title)).toBeVisible();
+    }
+    const copied = [];
+    await row(page, 'Banque Horizon').getByRole('button').first().click();
+    const buttons = page.getByRole('dialog').locator('button[name$="ot de passe"]');
+    await expect(buttons).toHaveCount(3);
+    for (const button of await buttons.all()) {
+      await button.click();
+      await expect(button).toHaveClass(/copied/);
+      copied.push(await page.evaluate(() => navigator.clipboard.readText()));
+    }
+    expect(copied[0]).toBe('secret-ordinateur');
+    expect(copied.slice(1).sort()).toEqual(['secret-initial', 'secret-telephone']);
+    await page.keyboard.press('Escape');
+  }
+  // Une fois d'accord, les appareils ne se renvoient plus rien.
+  const { writes } = identity;
+  await syncNow(second.page);
+  await syncNow(first.page);
+  expect(identity.writes).toBe(writes);
+});
+
+test('relit Drive si un autre appareil a écrit juste avant l’envoi', async ({ browser }) => {
+  const first = await firstDevice(browser);
+  const second = await secondDevice(browser);
+  identity.beforeWrite = async () => {
+    identity.beforeWrite = undefined;
+    await addEntry(second.page, 'Forum vélo', 'secret-velo');
+    await synced(second.page);
+  };
+  await addEntry(first.page, 'Banque Horizon', 'secret-fictif-1');
+  await synced(first.page);
+  for (const title of ['Banque Horizon', 'Forum vélo'])
+    await expect(row(first.page, title)).toBeVisible();
+});
+
+test('ne contacte pas Google sans demande, puis relie un coffre local', async ({ browser }) => {
+  const { page } = await openDevice(browser, true);
+  const calls: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().startsWith('http://localhost:3000')) calls.push(request.url());
+  });
+  await createVault(page);
+  await addEntry(page, 'Banque Horizon', 'secret-fictif-1');
+  await expect(page.getByRole('main').getByText('Sur cet appareil seulement')).toBeVisible();
+  expect(calls).toEqual([]);
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Sauvegarde' }).click();
+  await page.getByRole('button', { name: 'Se connecter avec Google' }).click();
+  await expect(page.getByRole('main').getByText(/^Synchronisé le/)).toBeVisible();
+  expect(identity.writes).toBe(1);
+});
+
+test('réunit un coffre local et un coffre déjà présent dans Drive', async ({ browser }) => {
+  const first = await firstDevice(browser);
+  await addEntry(first.page, 'Banque Horizon', 'secret-fictif-1');
+  await synced(first.page);
+
+  const { page } = await openDevice(browser, true);
+  await createVault(page);
+  await addEntry(page, 'Forum vélo', 'secret-velo');
+  await page.getByRole('navigation').getByRole('link', { name: 'Sauvegarde' }).click();
+  await page.getByRole('button', { name: 'Se connecter avec Google' }).click();
+  const field = page.getByLabel('Mot de passe maître du coffre de Drive');
+  await field.fill('mauvais-mot-de-passe');
+  await page.getByRole('button', { name: 'Réunir les coffres' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Mot de passe maître incorrect.');
+  await field.fill(masterPassword);
+  await page.getByRole('button', { name: 'Réunir les coffres' }).click();
+  await expect(page.getByText('Ton mot de passe maître est maintenant celui du coffre')).toBeVisible();
+  await expect(page.getByRole('main').getByText(/^Synchronisé le/)).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Coffre' }).click();
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+});
+
+test('suit un mot de passe maître changé sur un autre appareil', async ({ browser }) => {
+  const first = await firstDevice(browser);
+  const second = await secondDevice(browser);
+  await second.page.getByRole('button', { name: 'Verrouiller le coffre' }).click();
+
+  const { page } = first;
+  await page.getByLabel('Compte et réglages').click();
+  await page.getByRole('link', { name: 'Réglages' }).click();
+  await page.getByRole('button', { name: 'Changer' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Actuel').fill(masterPassword);
+  await dialog.getByLabel('Nouveau').fill('sapin-fictif-1234');
+  await dialog.getByLabel('Confirme-le').fill('sapin-fictif-1234');
+  await dialog.getByRole('button', { name: 'Changer' }).click();
+  await expect(page.getByText('Mot de passe maître changé.')).toBeVisible();
+  await syncNow(page);
+
+  await unlock(second.page, 'sapin-fictif-1234');
+  await expect(second.page).toHaveURL('/coffre');
+  await synced(second.page);
+});
+
+test('signale une session ou une autorisation expirée, puis reprend', async ({ browser }) => {
+  const { page, session } = await firstDevice(browser);
+  session.signedIn = false;
+  await addEntry(page, 'Banque Horizon', 'secret-fictif-1');
+  await expect(page.getByRole('main').getByText('Non synchronisé, à envoyer')).toBeVisible();
+  await page.getByRole('link', { name: 'Voir pourquoi' }).click();
+  await page.getByRole('button', { name: 'Se reconnecter à Google' }).click();
+  await expect(page).toHaveURL('/verrou');
+  await unlock(page, masterPassword);
+  await synced(page);
+  await expect(row(page, 'Banque Horizon')).toBeVisible();
+
+  identity.driveExpired = true;
+  await addEntry(page, 'Forum vélo', 'secret-velo');
+  await page.getByRole('link', { name: 'Voir pourquoi' }).click();
+  await expect(page.getByText('Google a retiré l’accès à Drive')).toBeVisible();
+});
+
+test('n’envoie rien vers un autre compte Google', async ({ browser }) => {
+  const { page } = await firstDevice(browser);
+  identity.user = { id: 2, name: 'Autre', email: 'autre@example.org' };
+  const { writes } = identity;
+  await addEntry(page, 'Banque Horizon', 'secret-fictif-1');
+  await page.getByRole('link', { name: 'Voir pourquoi' }).click();
+  await expect(page.getByText('relié à un autre compte Google que autre@example.org')).toBeVisible();
+  expect(identity.writes).toBe(writes);
+});
+
+test('se déconnecte de Google et garde le coffre', async ({ browser }) => {
+  const { page } = await firstDevice(browser);
+  await page.getByLabel('Compte et réglages').click();
+  await page.getByRole('button', { name: 'Se déconnecter de Google' }).click();
+  await expect(page.getByText('Déconnecté de Google, aussi dans')).toBeVisible();
+  await expect(page).toHaveURL('/coffre');
+});
