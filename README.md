@@ -7,7 +7,8 @@ It is under development and cannot store passwords yet.
 
 ## Features
 
-- Application shell with the vault, generator, backup and settings screens, still empty.
+- Create, unlock and lock an encrypted vault kept on the device, and change its master password.
+- Application shell with the vault, generator and backup screens, still empty.
 - Light and dark themes from the Nicolabz design system.
 
 ## Quick start

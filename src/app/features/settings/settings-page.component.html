@@ -1,11 +1,17 @@
 <div class="nz-page-header">
   <div>
     <h1>Réglages</h1>
-    <p>Propres à cet appareil.</p>
   </div>
 </div>
-<div class="nz-panel nz-empty-state">
-  <svg vaultIcon="settings" class="nz-icon-lg"></svg>
-  <h2>Aucun réglage</h2>
-  <p>Le verrouillage automatique et le presse-papiers se régleront ici.</p>
+<div class="nz-panel nz-panel-compact">
+  <div class="setting">
+    <span>Mot de passe maître</span>
+    <button class="nz-button nz-button-secondary" type="button" (click)="changing.set(true)">
+      Changer
+    </button>
+  </div>
+  <div class="nz-alert nz-alert-success" role="status">{{ message() }}</div>
 </div>
+@if (changing()) {
+  <vault-change-password-dialog (closed)="close($event)" />
+}

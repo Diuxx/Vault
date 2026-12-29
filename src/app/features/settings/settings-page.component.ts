@@ -1,9 +1,17 @@
-import { Component } from '@angular/core';
-import { Icon } from '../../shared/icon';
+import { Component, signal } from '@angular/core';
+import { ChangePasswordDialog } from './change-password-dialog';
 
 @Component({
   selector: 'vault-settings-page',
-  imports: [Icon],
+  imports: [ChangePasswordDialog],
   templateUrl: './settings-page.component.html',
 })
-export class SettingsPage {}
+export class SettingsPage {
+  protected readonly changing = signal(false);
+  protected readonly message = signal('');
+
+  protected close(changed: boolean) {
+    this.changing.set(false);
+    this.message.set(changed ? 'Mot de passe maître changé.' : '');
+  }
+}

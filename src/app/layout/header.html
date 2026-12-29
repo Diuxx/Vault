@@ -10,13 +10,14 @@
   }
 </nav>
 <div class="nz-header-actions">
-  <a
+  <button
     class="nz-button nz-button-secondary nz-icon-button"
-    routerLink="/verrou"
+    type="button"
     aria-label="Verrouiller le coffre"
+    (click)="lock()"
   >
     <svg vaultIcon="lock"></svg>
-  </a>
+  </button>
   <button vaultThemeToggle></button>
   <details #profile class="nz-dropdown nz-profile-menu">
     <summary class="nz-profile-trigger" aria-label="Compte et réglages">

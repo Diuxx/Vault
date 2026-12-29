@@ -1,0 +1,25 @@
+export type VaultErrorCode =
+  'wrong-password' | 'damaged' | 'unsupported' | 'already-exists' | 'changed-elsewhere';
+
+const messages: Record<VaultErrorCode, string> = {
+  // Une clé protégée abîmée donne la même erreur qu'un mauvais mot de passe : rien ne les distingue.
+  'wrong-password': 'Mot de passe maître incorrect.',
+  damaged: 'Le fichier du coffre est abîmé ou a été modifié. Il n’a pas été ouvert.',
+  unsupported: 'Ce coffre vient d’une version plus récente de Vault. Recharge l’application.',
+  'already-exists': 'Un coffre existe déjà sur cet appareil. Recharge la page pour l’ouvrir.',
+  'changed-elsewhere': 'Le coffre a changé dans un autre onglet. Verrouille-le puis rouvre-le.',
+};
+
+export class VaultError extends Error {
+  constructor(readonly code: VaultErrorCode) {
+    super(messages[code]);
+    this.name = 'VaultError';
+  }
+}
+
+/** Message à afficher. Une erreur imprévue garde son détail dans la console. */
+export function describeError(error: unknown) {
+  if (error instanceof VaultError) return error.message;
+  console.error(error);
+  return 'L’opération a échoué. Rien n’a été modifié.';
+}

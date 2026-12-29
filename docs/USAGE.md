@@ -18,6 +18,17 @@ Use Node.js 24.15 or later in the 24.x line, then run `npm ci`.
 The browser tests need Chromium: run `npx playwright install chromium` once, or set
 `CHROMIUM_PATH` to an installed Chrome or Chromium.
 
+## Local vault
+
+The first screen creates a vault with a master password of at least 12 characters. The encrypted
+file stays in this browser's IndexedDB, separately for each address and port. Use fictitious data only.
+
+There is no way to recover a forgotten master password. To start again with an empty vault, clear
+the site data in the browser settings; this permanently deletes the local vault.
+
+The browser must provide a secure context: use HTTPS or `localhost`. A plain HTTP address on the
+local network does not work.
+
 ## Update the design system
 
 With `nicolabz-design-system` cloned next to this repository:

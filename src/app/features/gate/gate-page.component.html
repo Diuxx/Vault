@@ -5,15 +5,26 @@
       <div class="nz-sign-in">
         <section class="nz-sign-in-card">
           <span class="nz-sign-in-mark"><svg vaultIcon="lock-keyhole"></svg></span>
-          <h1>Vault</h1>
-          <p>Tes mots de passe, chiffrés avant de quitter ton appareil.</p>
-          <a class="nz-button nz-button-primary nz-control-lg" routerLink="/coffre"
-            >Parcourir les écrans</a
-          >
+          @switch (state()) {
+            @case ('missing') {
+              <vault-create-form (opened)="enter()" />
+            }
+            @case ('locked') {
+              <vault-unlock-form (opened)="enter()" />
+            }
+            @case ('failed') {
+              <h1>Vault</h1>
+              <div class="nz-alert nz-alert-error" role="alert">
+                Le stockage de cet appareil est inaccessible. Vérifie que la navigation privée est
+                désactivée, puis recharge la page.
+              </div>
+            }
+            @default {
+              <h1>Vault</h1>
+            }
+          }
         </section>
-        <p class="hint">
-          Version de développement. Aucun mot de passe ne peut encore y être enregistré.
-        </p>
+        <p class="hint">Version de développement. N’y mets aucun vrai mot de passe.</p>
       </div>
     </div>
   </main>

@@ -1,14 +1,17 @@
 import { Routes } from '@angular/router';
+import { requireLocked, requireUnlocked } from './core/session.guards';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'verrou' },
   {
     path: 'verrou',
     title: 'Vault verrouillé',
+    canActivate: [requireLocked],
     loadComponent: () => import('./features/gate/gate-page.component').then((m) => m.GatePage),
   },
   {
     path: '',
+    canActivate: [requireUnlocked],
     loadComponent: () => import('./layout/shell').then((m) => m.Shell),
     children: [
       {

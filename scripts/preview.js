@@ -13,7 +13,7 @@ const types = {
   '.woff2': 'font/woff2',
 };
 
-// 'wasm-unsafe-eval' servira à Argon2id (étape 2) ; il n'autorise pas eval().
+// 'wasm-unsafe-eval' sert à Argon2id ; il n'autorise pas eval().
 export const contentSecurityPolicy = [
   "default-src 'none'",
   "script-src 'self' 'wasm-unsafe-eval'",
