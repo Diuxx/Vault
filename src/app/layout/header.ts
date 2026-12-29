@@ -1,7 +1,7 @@
 import { afterNextRender, Component, ElementRef, inject, viewChild } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { menu } from '../app.menu';
-import { VaultSession } from '../core/vault-session';
+import { VaultLock } from '../core/vault-lock';
 import { Icon } from '../shared/icon';
 import { ThemeToggle } from '../shared/theme-toggle';
 
@@ -12,16 +12,10 @@ import { ThemeToggle } from '../shared/theme-toggle';
 })
 export class Header {
   protected readonly menu = menu;
-  private readonly session = inject(VaultSession);
-  private readonly router = inject(Router);
+  protected readonly vaultLock = inject(VaultLock);
   private readonly profile = viewChild.required<ElementRef<HTMLDetailsElement>>('profile');
 
   constructor() {
     afterNextRender(() => window.nicolabzComponents.initializeDropdown(this.profile().nativeElement));
-  }
-
-  protected lock() {
-    this.session.lock();
-    void this.router.navigateByUrl('/verrou');
   }
 }

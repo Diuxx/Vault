@@ -1,6 +1,8 @@
 import { Injector } from '@angular/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { VaultEnvelope } from '../domain/vault-envelope';
+import { deleteEntry, emptyContent, saveEntry } from '../domain/vault-content';
+import { VaultError } from '../domain/vault-error';
 import { DeriveKey } from './argon2';
 import { DERIVE_KEY } from './key-derivation';
 import { VaultSession } from './vault-session';
@@ -19,7 +21,8 @@ class MemoryStorage {
   async read() {
     return this.file;
   }
-  async replace(_previous: VaultEnvelope | null, next: VaultEnvelope) {
+  async replace(previous: VaultEnvelope | null, next: VaultEnvelope) {
+    if (this.file?.content.iv !== previous?.content.iv) throw new VaultError('changed-elsewhere');
     this.file = next;
     this.onReplace();
   }
@@ -28,16 +31,33 @@ class MemoryStorage {
 let storage: MemoryStorage;
 let session: VaultSession;
 
-beforeEach(async () => {
-  storage = new MemoryStorage();
-  const injector = Injector.create({
+/** Une session par onglet, sur le même stockage. */
+function openTab() {
+  return Injector.create({
     providers: [
       { provide: VaultSession },
       { provide: VaultStorage, useValue: storage },
       { provide: DERIVE_KEY, useValue: deriveQuickly },
     ],
-  });
-  session = injector.get(VaultSession);
+  }).get(VaultSession);
+}
+
+const draft = {
+  title: 'Banque fictive',
+  login: 'camille',
+  password: 'fictif-1',
+  site: '',
+  category: 'Argent',
+  notes: '',
+  favorite: false,
+} as const;
+const add = (id: string) => (content: typeof emptyContent) =>
+  saveEntry(content, id, draft, '2026-12-29T10:00:00.000Z');
+const ids = (tab: VaultSession) => tab.content().entries.map((entry) => entry.id);
+
+beforeEach(async () => {
+  storage = new MemoryStorage();
+  session = openTab();
   await session.create(password);
 });
 
@@ -72,5 +92,45 @@ describe('VaultSession', () => {
     storage.onReplace = () => session.lock();
     await session.changeMasterPassword(password, nextPassword);
     expect(session.unlocked()).toBe(false);
+  });
+
+  it('garde les entrées après un verrouillage, et vide la mémoire entre-temps', async () => {
+    await session.update(add('a'));
+    session.lock();
+    expect(session.content()).toEqual(emptyContent);
+    await session.unlock(password);
+    expect(ids(session)).toEqual(['a']);
+  });
+
+  it('enchaîne deux changements simultanés sans en perdre', async () => {
+    await Promise.all([session.update(add('a')), session.update(add('b'))]);
+    expect(ids(session)).toEqual(['a', 'b']);
+  });
+
+  it('reprend les entrées ajoutées dans un autre onglet', async () => {
+    const other = openTab();
+    await other.unlock(password);
+    await other.update(add('a'));
+    await session.update(add('b'));
+    expect(ids(session)).toEqual(['a', 'b']);
+  });
+
+  it('refuse d’écrire si le mot de passe maître a changé dans un autre onglet', async () => {
+    const other = openTab();
+    await other.unlock(password);
+    await other.changeMasterPassword(password, nextPassword);
+    await expect(session.update(add('a'))).rejects.toMatchObject({ code: 'changed-elsewhere' });
+  });
+
+  it('n’enregistre rien une fois verrouillé, et continue après un échec', async () => {
+    session.lock();
+    const before = storage.file;
+    await expect(session.update(add('a'))).rejects.toMatchObject({ code: 'locked' });
+    expect(storage.file).toBe(before);
+    await session.unlock(password);
+    await session.update(add('a'));
+    await session.update((content) => deleteEntry(content, 'a', '2026-12-29T11:00:00.000Z'));
+    expect(ids(session)).toEqual([]);
+    expect(session.content().deletions).toHaveLength(1);
   });
 });

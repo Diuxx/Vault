@@ -25,6 +25,10 @@
   line-height: 1.4;
 }
 
+.field-hint:empty {
+  display: none;
+}
+
 .field-hint {
   margin: 4px 0 10px;
   text-align: start;
@@ -40,4 +44,171 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 52px;
+}
+
+.setting + .setting {
+  border-top: 1px solid var(--color-border);
+}
+
+// Même style que les autres lignes de réglage, sans le gras des libellés de formulaire.
+.nz-form-panel .setting label {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.setting select {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+
+.entry-tools {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.entry-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  .nz-list-row {
+    justify-content: flex-start;
+    min-height: 64px;
+    background: var(--color-surface);
+    text-align: start;
+  }
+
+  .nz-row-copy {
+    gap: 0;
+  }
+
+  .nz-row-copy > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.entry-letter {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+// Largeur fixe : la ligne ne bouge pas quand « Copier » devient « Copié ».
+.entry-copy {
+  flex: none;
+  width: 7rem;
+  min-height: 64px;
+  padding-inline: 18px;
+  border-radius: var(--radius-lg);
+
+  &.copied {
+    background: var(--color-success-surface);
+    color: var(--color-success);
+  }
+}
+
+.entry-fields {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+
+  > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+    padding: 10px 10px 10px 14px;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+  }
+
+  dt {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+  }
+
+  dd {
+    grid-column: 1;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+}
+
+.entry-notes {
+  white-space: pre-wrap;
+}
+
+.entry-main-action {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.secret {
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.nz-dialog h3 {
+  margin: 18px 0 8px;
+  font-size: 15px;
+}
+
+.nz-dialog .nz-form-panel :is(select, textarea) {
+  margin-bottom: 12px;
+}
+
+.password-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.nz-dialog .nz-form-panel .password-field input {
+  margin: 0;
+}
+
+.generated {
+  display: block;
+  min-height: 2.8em;
+  padding: 20px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-muted);
+  font: 600 clamp(18px, 5vw, 26px) / 1.4 var(--font-mono);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.generated-strength {
+  margin: 10px 0 14px;
+}
+
+.generated-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+// Au-dessus de la barre de navigation basse.
+@media (max-width: 590px) {
+  .nz-toast-region {
+    --nz-toast-offset: 80px;
+  }
+}
+
+// La fenêtre du design system passe ses libellés en bloc, ce qui décale la case et son texte.
+.nz-dialog .nz-form-panel .nz-choice {
+  display: flex;
 }

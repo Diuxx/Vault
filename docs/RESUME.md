@@ -10,10 +10,17 @@
   New vaults use 64 MiB and 3 passes. The parameters are stored in the file, within checked bounds.
 - `core/vault-storage.ts` keeps one file in IndexedDB. Each write names the version it replaces and
   fails if another tab wrote first. Changing the master password also replaces the vault key.
-- The vault, generator and backup screens are empty. Entries, automatic locking, Google sign-in,
-  synchronization and the service worker do not exist yet.
+- `VaultSession.update` applies a pure change from `domain/vault-content.ts` to the latest stored
+  file, so tabs do not lose each other's entries. Writes are queued. Entries are dated, replaced
+  passwords go to the entry history, and deletions leave a dated mark for the future merge.
+- `core/secret-clipboard.ts` copies from memory and clears the clipboard after a delay. Browsers
+  refuse this while another window is active, so it then waits for Vault to regain focus.
+- `core/vault-lock.ts` locks after inactivity. It compares clock times because timers stop in sleep.
+- `core/settings.ts` keeps non-secret device settings in `localStorage`, in plain text.
+- `core/notifications.ts` moves the toast region into the open modal dialog, which would hide it.
+- The backup screen is empty. Google sign-in, synchronization and the service worker do not exist yet.
 - `index.html` loads the copied design-system files. `src/nicolabz.d.ts` types the two
   global scripts, and `shared/theme-toggle.ts` and `layout/header.ts` connect them.
 - `scripts/preview.js` serves the production build with the target Content Security Policy.
-  Vitest covers the routes, encryption and session; Playwright checks every screen and the vault
-  life cycle on that server.
+  Vitest covers the routes, encryption, session and domain rules; Playwright checks every
+  screen and the vault life cycle on that server, and that copying never puts a password in the page.

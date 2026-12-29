@@ -1,11 +1,105 @@
 <div class="nz-page-header">
   <div>
     <h1>Mots de passe</h1>
-    <p>Ton coffre, ouvert sur cet appareil seulement.</p>
+    <p role="status">{{ summary() }}</p>
+  </div>
+  <div class="nz-page-actions">
+    <button class="nz-button nz-button-primary" type="button" (click)="view.set({ kind: 'form' })">
+      <svg vaultIcon="plus"></svg> Ajouter
+    </button>
   </div>
 </div>
-<div class="nz-panel nz-empty-state">
-  <svg vaultIcon="key-round" class="nz-icon-lg"></svg>
-  <h2>Aucune entrée</h2>
-  <p>L’ajout de mots de passe arrive avec les entrées du coffre.</p>
-</div>
+
+@if (entries().length) {
+  <div class="entry-tools">
+    <div class="nz-search-field">
+      <svg vaultIcon="search"></svg>
+      <input
+        #search
+        type="search"
+        aria-label="Rechercher dans le coffre"
+        placeholder="Rechercher un site, un identifiant…"
+        autocomplete="off"
+        spellcheck="false"
+        [value]="query()"
+        (input)="query.set(search.value)"
+      />
+    </div>
+    <div class="nz-chip-list nz-chip-list-scroll" role="group" aria-label="Catégories">
+      @for (name of filters(); track name) {
+        <button
+          class="nz-chip"
+          type="button"
+          [attr.aria-pressed]="name === filter()"
+          (click)="chosenFilter.set(name)"
+        >
+          {{ name }}
+        </button>
+      }
+    </div>
+  </div>
+}
+
+@if (found().length) {
+  <ul class="entry-list">
+    @for (entry of found(); track entry.id) {
+      <li class="nz-row-actions">
+        <button
+          class="nz-button nz-list-row nz-list-row-detail"
+          type="button"
+          (click)="view.set({ kind: 'sheet', id: entry.id })"
+        >
+          <span
+            class="nz-icon-badge entry-letter"
+            [class]="toneClass(entry.category)"
+            aria-hidden="true"
+            >{{ entry.title[0] }}</span
+          >
+          <span class="nz-row-copy">
+            <strong>{{ entry.title }}</strong>
+            <small>{{ entry.login }}</small>
+          </span>
+        </button>
+        <button
+          class="nz-button nz-button-secondary entry-copy"
+          [vaultCopy]="entry.password"
+          name="Mot de passe"
+          label="Copier"
+          [secret]="true"
+          [attr.aria-label]="'Copier le mot de passe de ' + entry.title"
+        ></button>
+      </li>
+    }
+  </ul>
+} @else {
+  <div class="nz-panel nz-empty-state">
+    @if (entries().length) {
+      <svg vaultIcon="search" class="nz-icon-lg"></svg>
+      <h2>Aucun résultat</h2>
+      <p>Rien ne correspond à cette recherche.</p>
+      <button class="nz-button nz-button-secondary" type="button" (click)="clearSearch()">
+        Effacer la recherche
+      </button>
+    } @else {
+      <svg vaultIcon="key-round" class="nz-icon-lg"></svg>
+      <h2>Aucune entrée</h2>
+      <p>Ton coffre est vide. Ajoute un premier mot de passe.</p>
+    }
+  </div>
+}
+
+@switch (view()?.kind) {
+  @case ('sheet') {
+    @if (selected(); as entry) {
+      <vault-entry-sheet
+        [entry]="entry"
+        (closed)="view.set(null)"
+        (edited)="view.set({ kind: 'form', id: entry.id })"
+        (removed)="remove(entry)"
+      />
+    }
+  }
+  @case ('form') {
+    <vault-entry-form [entry]="selected()" (closed)="view.set(null)" />
+  }
+}

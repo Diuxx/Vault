@@ -1,0 +1,83 @@
+<vault-dialog [title]="entry().title" (closed)="closed.emit()">
+  <dl class="entry-fields">
+    @if (entry().login) {
+      <div>
+        <dt>Identifiant</dt>
+        <dd>{{ entry().login }}</dd>
+        <button
+          class="nz-button nz-button-ghost nz-icon-button"
+          [vaultCopy]="entry().login"
+          name="Identifiant"
+          aria-label="Copier l’identifiant"
+        ></button>
+      </div>
+    }
+    <div>
+      <dt>Mot de passe</dt>
+      <dd class="secret">{{ revealed() ? entry().password : mask }}</dd>
+      <button
+        class="nz-button nz-button-ghost nz-icon-button"
+        type="button"
+        [attr.aria-label]="revealed() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+        (click)="toggle()"
+      >
+        <svg [vaultIcon]="revealed() ? 'eye-off' : 'eye'"></svg>
+      </button>
+    </div>
+    @if (entry().site) {
+      <div>
+        <dt>Site</dt>
+        <dd>{{ entry().site }}</dd>
+        <button
+          class="nz-button nz-button-ghost nz-icon-button"
+          [vaultCopy]="entry().site"
+          name="Site"
+          aria-label="Copier l’adresse du site"
+        ></button>
+      </div>
+    }
+    <div>
+      <dt>Catégorie</dt>
+      <dd>{{ entry().category }}{{ entry().favorite ? ', favori' : '' }}</dd>
+    </div>
+    @if (entry().notes) {
+      <div>
+        <dt>Notes</dt>
+        <dd class="entry-notes">{{ entry().notes }}</dd>
+      </div>
+    }
+  </dl>
+  <button
+    class="nz-button nz-button-primary nz-control-lg entry-main-action"
+    [vaultCopy]="entry().password"
+    name="Mot de passe"
+    label="Copier le mot de passe"
+    [secret]="true"
+  ></button>
+  @if (entry().history.length) {
+    <h3>Anciens mots de passe</h3>
+    <dl class="entry-fields">
+      @for (old of entry().history; track $index) {
+        <div>
+          <dt>Remplacé le {{ formatDate(old.replacedAt) }}</dt>
+          <dd class="secret">{{ mask }}</dd>
+          <button
+            class="nz-button nz-button-ghost nz-icon-button"
+            [vaultCopy]="old.password"
+            name="Ancien mot de passe"
+            [secret]="true"
+            [attr.aria-label]="'Copier le mot de passe remplacé le ' + formatDate(old.replacedAt)"
+          ></button>
+        </div>
+      }
+    </dl>
+  }
+  <div class="nz-dialog-actions">
+    <button class="nz-button nz-button-danger" type="button" (click)="removed.emit()">
+      <svg vaultIcon="trash-2"></svg> Supprimer
+    </button>
+    <button class="nz-button nz-button-secondary" type="button" (click)="edited.emit()">
+      <svg vaultIcon="pencil"></svg> Modifier
+    </button>
+  </div>
+</vault-dialog>

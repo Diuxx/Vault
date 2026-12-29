@@ -1,5 +1,5 @@
 export type VaultErrorCode =
-  'wrong-password' | 'damaged' | 'unsupported' | 'already-exists' | 'changed-elsewhere';
+  'wrong-password' | 'damaged' | 'unsupported' | 'already-exists' | 'changed-elsewhere' | 'locked';
 
 const messages: Record<VaultErrorCode, string> = {
   // Une clé protégée abîmée donne la même erreur qu'un mauvais mot de passe : rien ne les distingue.
@@ -8,6 +8,7 @@ const messages: Record<VaultErrorCode, string> = {
   unsupported: 'Ce coffre vient d’une version plus récente de Vault. Recharge l’application.',
   'already-exists': 'Un coffre existe déjà sur cet appareil. Recharge la page pour l’ouvrir.',
   'changed-elsewhere': 'Le coffre a changé dans un autre onglet. Verrouille-le puis rouvre-le.',
+  locked: 'Le coffre est verrouillé. Rien n’a été modifié.',
 };
 
 export class VaultError extends Error {

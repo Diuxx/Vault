@@ -1,4 +1,5 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { clipboardDelays, lockDelays, Settings } from '../../core/settings';
 import { ChangePasswordDialog } from './change-password-dialog';
 
 @Component({
@@ -7,6 +8,9 @@ import { ChangePasswordDialog } from './change-password-dialog';
   templateUrl: './settings-page.component.html',
 })
 export class SettingsPage {
+  protected readonly settings = inject(Settings);
+  protected readonly lockDelays = lockDelays;
+  protected readonly clipboardDelays = clipboardDelays;
   protected readonly changing = signal(false);
   protected readonly message = signal('');
 

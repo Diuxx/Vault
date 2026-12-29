@@ -29,6 +29,16 @@ the site data in the browser settings; this permanently deletes the local vault.
 The browser must provide a secure context: use HTTPS or `localhost`. A plain HTTP address on the
 local network does not work.
 
+## Entries and clipboard
+
+Use **Copier** in the list to copy a password without displaying it. Only the entry sheet can show it,
+for 10 seconds. The clipboard is cleared after 30 seconds, or when you return to Vault if another
+window was active at that time. This replaces whatever the clipboard then contains. It is not
+guaranteed: Firefox and Safari can require a click, and a system clipboard history can keep a copy.
+
+The vault locks after 5 minutes without activity; an unsaved form is then lost. Both delays can be
+changed in the settings.
+
 ## Update the design system
 
 With `nicolabz-design-system` cloned next to this repository:

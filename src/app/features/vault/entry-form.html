@@ -1,0 +1,65 @@
+<vault-dialog [title]="entry() ? 'Modifier' : 'Nouvelle entrée'" (closed)="closed.emit()">
+  <form class="nz-form-panel" [formGroup]="form" (submit)="save($event)">
+    <label for="title">Nom</label>
+    <input id="title" required autocomplete="off" formControlName="title" />
+    <label for="login">Identifiant</label>
+    <input
+      id="login"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      formControlName="login"
+    />
+    <label for="entry-password">Mot de passe</label>
+    <div class="password-field">
+      <input
+        id="entry-password"
+        [type]="revealed() ? 'text' : 'password'"
+        required
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck="false"
+        formControlName="password"
+      />
+      <button
+        class="nz-button nz-button-ghost nz-icon-button"
+        type="button"
+        [attr.aria-label]="revealed() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+        (click)="revealed.set(!revealed())"
+      >
+        <svg [vaultIcon]="revealed() ? 'eye-off' : 'eye'"></svg>
+      </button>
+      <button class="nz-button nz-button-secondary" type="button" (click)="generate()">Générer</button>
+    </div>
+    <p
+      class="hint field-hint"
+      role="status"
+      [textContent]="generated() ? 'Mot de passe généré. Pas besoin de le voir.' : ''"
+    ></p>
+    <label for="site">Site</label>
+    <input
+      id="site"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      inputmode="url"
+      formControlName="site"
+    />
+    <label for="category">Catégorie</label>
+    <select id="category" formControlName="category">
+      @for (category of categories; track category) {
+        <option [value]="category">{{ category }}</option>
+      }
+    </select>
+    <label for="notes">Notes</label>
+    <textarea id="notes" rows="2" spellcheck="false" formControlName="notes"></textarea>
+    <label class="nz-choice"><input type="checkbox" formControlName="favorite" /> Favori</label>
+    <div class="nz-alert nz-alert-error" role="alert">{{ error() }}</div>
+    <div class="nz-dialog-actions">
+      <button class="nz-button nz-button-secondary" type="button" (click)="closed.emit()">
+        Annuler
+      </button>
+      <button class="nz-button nz-button-primary" [disabled]="busy()">Enregistrer</button>
+    </div>
+  </form>
+</vault-dialog>

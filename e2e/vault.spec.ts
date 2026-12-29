@@ -86,7 +86,7 @@ test('change le mot de passe maître', async ({ page }) => {
   await changePassword(page, 'mauvais-mot-de-passe', next);
   await expect(page.getByRole('alert')).toHaveText('Mot de passe maître incorrect.');
   await submitChange(page, masterPassword, next);
-  await expect(page.getByRole('status')).toHaveText('Mot de passe maître changé.');
+  await expect(page.getByText('Mot de passe maître changé.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Verrouiller le coffre' }).click();
   await unlock(page, masterPassword);
@@ -102,7 +102,7 @@ test('n’écrase pas un changement fait dans un autre onglet', async ({ page, c
   await expect(other).toHaveURL('/coffre');
 
   await changePassword(page, masterPassword, 'sapin-fictif-1234');
-  await expect(page.getByRole('status')).toHaveText('Mot de passe maître changé.');
+  await expect(page.getByText('Mot de passe maître changé.')).toBeVisible();
   await changePassword(other, masterPassword, 'erable-fictif-1234');
   await expect(other.getByRole('alert')).toContainText('changé dans un autre onglet');
 });

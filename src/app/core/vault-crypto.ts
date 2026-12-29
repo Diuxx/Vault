@@ -1,4 +1,4 @@
-import { isVaultContent, VaultContent } from '../domain/vault-content';
+import { parseContent, VaultContent } from '../domain/vault-content';
 import {
   EncryptedBlock,
   KeyDerivationParameters,
@@ -50,8 +50,13 @@ export async function openVault(
   );
   const vaultKey = await decrypt(passwordKey, envelope.key, 'key', 'wrong-password');
   const key = await importKey(vaultKey);
-  const text = new TextDecoder().decode(await decrypt(key, envelope.content, 'content', 'damaged'));
-  return { envelope, key, content: parseContent(text) };
+  return { envelope, key, content: await decryptContent(key, envelope) };
+}
+
+/** Relit un fichier du même coffre, sans redemander le mot de passe maître. */
+export async function reopenVault(key: CryptoKey, file: unknown): Promise<OpenedVault> {
+  const envelope = parseEnvelope(file);
+  return { envelope, key, content: await decryptContent(key, envelope) };
 }
 
 /** Rechiffre le contenu modifié, sans redemander le mot de passe maître. */
@@ -60,9 +65,10 @@ export async function updateVault(vault: OpenedVault, content: VaultContent): Pr
   return { envelope: { ...vault.envelope, content: encrypted }, key: vault.key, content };
 }
 
-function parseContent(text: string) {
-  const content: unknown = JSON.parse(text);
-  if (!isVaultContent(content)) throw new VaultError('damaged');
+async function decryptContent(key: CryptoKey, envelope: VaultEnvelope) {
+  const bytes = await decrypt(key, envelope.content, 'content', 'damaged');
+  const content = parseContent(JSON.parse(new TextDecoder().decode(bytes)));
+  if (!content) throw new VaultError('damaged');
   return content;
 }
 

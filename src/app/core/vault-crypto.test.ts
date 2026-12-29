@@ -1,10 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { VaultEnvelope } from '../domain/vault-envelope';
+import { emptyContent, saveEntry } from '../domain/vault-content';
 import { deriveWithArgon2 } from './argon2';
 import { createVault, openVault, updateVault } from './vault-crypto';
 
+function contentWith(title: string) {
+  const draft = {
+    title,
+    login: '',
+    password: 'fictif',
+    site: '',
+    category: 'Perso',
+    notes: '',
+  } as const;
+  return saveEntry(emptyContent, title, { ...draft, favorite: false }, '2026-12-29T10:00:00.000Z');
+}
+
 const password = 'tilleul-fictif-42';
-const content = { entries: [{ id: 'fictif-1' }] };
+const content = contentWith('fictif-1');
 const vault = await createVault(password, content, deriveWithArgon2);
 const file = vault.envelope;
 
@@ -59,7 +72,7 @@ describe('coffre chiffré', () => {
   });
 
   it('rechiffre avec un nouvel IV à chaque enregistrement', async () => {
-    const next = { entries: [{ id: 'fictif-2' }] };
+    const next = contentWith('fictif-2');
     const first = await updateVault(vault, next);
     const second = await updateVault(first, next);
     expect(new Set([file, first.envelope, second.envelope].map((e) => e.content.iv)).size).toBe(3);

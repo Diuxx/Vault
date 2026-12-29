@@ -4,8 +4,47 @@
     <p>Créé sur ton appareil, jamais envoyé.</p>
   </div>
 </div>
-<div class="nz-panel nz-empty-state">
-  <svg vaultIcon="zap" class="nz-icon-lg"></svg>
-  <h2>Pas encore disponible</h2>
-  <p>Le générateur arrive avec les entrées du coffre.</p>
+<div class="nz-panel nz-panel-compact">
+  <output class="generated" aria-label="Mot de passe généré">{{ password() }}</output>
+  <p class="hint generated-strength">{{ strengthLabel() }}</p>
+  <div class="generated-actions">
+    <button
+      class="nz-button nz-button-primary"
+      [vaultCopy]="password()"
+      name="Mot de passe"
+      label="Copier"
+      [secret]="true"
+    ></button>
+    <button class="nz-button nz-button-secondary" type="button" (click)="renew()">
+      <svg vaultIcon="refresh-cw"></svg> Un autre
+    </button>
+  </div>
+  <label class="setting" for="length">
+    <span>Longueur</span><strong>{{ options().length }} caractères</strong>
+  </label>
+  <input
+    #length
+    id="length"
+    class="nz-range"
+    type="range"
+    [min]="limits.minimum"
+    [max]="limits.maximum"
+    [value]="options().length"
+    (input)="change({ length: length.valueAsNumber })"
+  />
+  @for (choice of choices; track choice.name) {
+    <div class="setting">
+      <label class="nz-switch">
+        <input
+          #box
+          type="checkbox"
+          role="switch"
+          [checked]="options()[choice.name]"
+          (change)="toggle(choice.name, box.checked)"
+        />
+        {{ choice.label }}
+      </label>
+    </div>
+  }
 </div>
+<p class="hint">Ces choix servent aussi au bouton « Générer » du formulaire.</p>
