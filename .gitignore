@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.angular/
+test-results/
+playwright-report/
+.env
+.env.*
+.DS_Store
+
+# Never commit a real vault or a password export.
+*.vault.json
+*.csv
