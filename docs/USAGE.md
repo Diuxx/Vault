@@ -21,7 +21,7 @@ The browser tests need Chromium: run `npx playwright install chromium` once, or 
 ## Local vault
 
 The first screen creates a vault with a master password of at least 12 characters. The encrypted
-file stays in this browser's IndexedDB, separately for each address and port. Use fictitious data only.
+file stays in this browser's IndexedDB, separately for each address and port.
 
 There is no way to recover a forgotten master password. To start again with an empty vault, clear
 the site data in the browser settings; this permanently deletes the local vault.
@@ -95,9 +95,39 @@ the first visit the application opens offline. The development server has no ser
 
 When a new version is ready, Vault shows a banner and waits for **Recharger**, which locks the vault.
 
-The server must send `sw.js` with `Cache-Control: no-cache`. Pages are served with the headers they had
-when cached: a change to the Content Security Policy alone reaches installed devices only with the next
-version whose files differ.
+Pages are served with the headers they had when cached: a change to the Content Security Policy alone
+reaches installed devices only with the next version whose files differ.
+
+## Deployment
+
+The server needs Nginx, Certbot with its Nginx plugin, `sudo` and Node.js 24.15 or later in the 24.x line.
+Vault itself is static files: nothing runs after the deployment.
+
+Before the first deployment:
+
+1. Point the DNS record of `vault.nicolabz.dev` to the server, with ports 80 and 443 open.
+2. Declare Vault in Nicolabz Identity (see [Google Drive](#google-drive)).
+
+Then, from a clone of the repository on the server:
+
+```bash
+bash ops/deploy.sh --ssl --email=you@example.org
+bash ops/check.sh
+```
+
+| Command | Purpose |
+| --- | --- |
+| `bash ops/deploy.sh` | Test, build and publish a new release; no `sudo` after the first run |
+| `bash ops/deploy.sh --nginx` | Also reinstall the security headers after a change in `ops/nginx/` |
+| `bash ops/deploy.sh --rollback` | Return to the previous release |
+| `bash ops/check.sh` | Check pages, headers, HTTPS and the Identity declaration, without changing anything |
+
+Pass `--domain=` to `deploy.sh`, or an address to `check.sh`, for another domain. Releases are in
+`/var/www/vault/releases`; the last five are kept. A failed build or test leaves the site unchanged, and an
+Nginx configuration that fails its test is restored. Once Certbot has added HTTPS, the script keeps
+`/etc/nginx/sites-available/vault` and replaces only `/etc/nginx/snippets/vault-headers.conf`.
+
+A rollback changes only the application. Vaults stay on the devices and in Google Drive.
 
 ## Update the design system
 

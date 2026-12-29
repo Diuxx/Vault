@@ -24,7 +24,8 @@
   network or the page comes back. IndexedDB keeps the linked user id and the last file common to the
   device and Drive (`base`, identified by its IVs). A device never sends to another account.
 - `core/reconcile.ts` chooses what to keep and send; `domain/merge.ts` merges entry by entry. The
-  latest change wins and the other password goes to the history. If both sides changed and the vault
+  latest change wins and the other password goes to the history. A damaged key block or content in
+  Drive under a known version is repaired from the device. If both sides changed and the vault
   keys differ, the user enters the password of the Drive vault, whose master password then wins
   unless only this device changed it since `base`.
 - The local-copy choice lives next to the file in IndexedDB and changes with it in one transaction.
@@ -40,7 +41,9 @@
   and the dialog shows a preview without passwords.
 - `index.html` loads the copied design-system files. `src/nicolabz.d.ts` types the two
   global scripts, and `shared/theme-toggle.ts` and `layout/header.ts` connect them.
-- `scripts/preview.js` serves the production build with the target Content Security Policy.
+- `ops/deploy.sh` publishes each build as a separate release behind a `current` link; `ops/check.sh`
+  verifies a deployed site. `ops/nginx/headers.conf` holds the only copy of the security headers.
+- `scripts/preview.js` serves the production build with that Content Security Policy, plus local Identity.
   Vitest covers the routes, encryption, session and domain rules; Playwright checks every
   screen and the vault life cycle on that server, and that copying never puts a password in the page.
   `e2e/identity.ts` imitates Nicolabz Identity to test several devices. Service workers are blocked in

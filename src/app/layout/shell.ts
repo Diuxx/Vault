@@ -18,7 +18,7 @@ import { LockDialog } from './lock-dialog';
         <vault-update-banner />
         <router-outlet />
       </main>
-      <footer class="nz-footer"><span>Vault, version de développement</span></footer>
+      <footer class="nz-footer"><span>Vault, version d’essai</span></footer>
     </div>
     @if (vaultLock.waiting()) {
       <vault-lock-dialog />

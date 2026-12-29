@@ -3,7 +3,7 @@
 Vault is a personal password manager. It is an installable web app whose data is
 encrypted on the device before it reaches Google Drive.
 
-It is under development: use fictitious data only.
+It is ready for a trial period: use it with a few low-risk accounts and keep another manager.
 
 ## Features
 
@@ -26,6 +26,11 @@ npm start
 ```
 
 Open [http://localhost:4200](http://localhost:4200).
+
+## Deployment
+
+`ops/deploy.sh` builds and publishes the static site on a server with Nginx. See the
+[deployment instructions](docs/USAGE.md#deployment).
 
 ## Documentation
 

@@ -1,5 +1,5 @@
 import { isSameContent, mergeContents } from '../domain/merge';
-import { FileMark, markOf, parseEnvelope } from '../domain/vault-envelope';
+import { FileMark, markOf, parseEnvelope, VaultEnvelope } from '../domain/vault-envelope';
 import { VaultError } from '../domain/vault-error';
 import { DeriveKey } from './argon2';
 import { OpenedVault, openVault, reopenVault, updateVault } from './vault-crypto';
@@ -27,12 +27,18 @@ export async function reconcile(
   const envelope = parseEnvelope(file);
   const remoteMark = markOf(envelope);
   const localMark = markOf(local.envelope);
-  if (isSameMark(remoteMark, localMark)) return { vault: local, push: false, merged: false };
+  const sameKey = remoteMark.key === localMark.key;
+  // Un IV identique avec d'autres données trahit un fichier abîmé ou modifié dans Drive.
+  const intactKey = !sameKey || isSameHeader(envelope, local.envelope);
+  if (isSameMark(remoteMark, localMark)) {
+    const intact = intactKey && envelope.content.data === local.envelope.content.data;
+    return { vault: local, push: !intact, merged: false };
+  }
   if (base && isSameMark(remoteMark, base)) return { vault: local, push: true, merged: false };
 
   let remote: OpenedVault;
-  const sameKey = remoteMark.key === localMark.key;
-  if (sameKey) remote = await reopenVault(local.key, envelope);
+  // La clé protégée n'est vérifiée qu'avec le mot de passe : garder celle de l'appareil, qui s'ouvre.
+  if (sameKey) remote = await reopenVault(local.key, { ...local.envelope, content: envelope.content });
   else if (password === undefined) throw new VaultError('other-password');
   else remote = await openVault(password, envelope, deriveKey);
 
@@ -42,9 +48,18 @@ export async function reconcile(
   const vault = isSameContent(content, keptKey.content) ? keptKey : await updateVault(keptKey, content);
   return {
     vault,
-    push: !isSameMark(markOf(vault.envelope), remoteMark),
+    push: !intactKey || !isSameMark(markOf(vault.envelope), remoteMark),
     merged: !isSameContent(content, local.content) && !isSameContent(content, remote.content),
   };
+}
+
+function isSameHeader(a: VaultEnvelope, b: VaultEnvelope) {
+  return (
+    a.key.data === b.key.data &&
+    a.kdf.salt === b.kdf.salt &&
+    a.kdf.memoryKiB === b.kdf.memoryKiB &&
+    a.kdf.iterations === b.kdf.iterations
+  );
 }
 
 export function isSameMark(a: FileMark | null, b: FileMark | null) {

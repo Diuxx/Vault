@@ -15,20 +15,11 @@ const types = {
   '.woff2': 'font/woff2',
 };
 
-// 'wasm-unsafe-eval' sert à Argon2id ; il n'autorise pas eval().
-export const contentSecurityPolicy = [
-  "default-src 'none'",
-  "script-src 'self' 'wasm-unsafe-eval'",
-  "worker-src 'self'",
-  "style-src 'self'",
-  "font-src 'self'",
-  "img-src 'self' data:",
-  "connect-src 'self' https://auth.nicolabz.dev http://localhost:3000",
-  "manifest-src 'self'",
-  "base-uri 'self'",
-  "form-action 'none'",
-  "frame-ancestors 'none'",
-].join('; ');
+// La CSP de production, plus Nicolabz Identity en local.
+const headers = await readFile(resolve(import.meta.dirname, '../ops/nginx/headers.conf'), 'utf8');
+const contentSecurityPolicy = headers
+  .match(/^add_header Content-Security-Policy "(.+)" always;$/m)[1]
+  .replace('https://auth.nicolabz.dev', '$& http://localhost:3000');
 
 const server = createServer(async (request, response) => {
   const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);

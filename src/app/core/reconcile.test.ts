@@ -57,6 +57,28 @@ describe('reconcile', () => {
     await expect(reconcile(base, file, null, derive)).rejects.toMatchObject({ code: 'damaged' });
   });
 
+  it('garde une clé qui s’ouvre et répare Drive si la sienne est abîmée', async () => {
+    const other = await rekey(base, 'autre');
+    const damage = ({ envelope }: OpenedVault) => ({
+      ...envelope,
+      kdf: other.envelope.kdf,
+      key: { ...envelope.key, data: other.envelope.key.data },
+    });
+    for (const remote of [base, await edit(base, 'a')]) {
+      const { vault, push } = await reconcile(base, damage(remote), null, derive);
+      expect(push).toBe(true);
+      expect(ids(await openVault('ancien', vault.envelope, derive))).toEqual(ids(remote));
+    }
+  });
+
+  it('renvoie un contenu abîmé dans Drive sous la même version', async () => {
+    const content = { ...base.envelope.content, data: 'AAAA' };
+    expect(await reconcile(base, { ...base.envelope, content }, null, derive)).toMatchObject({
+      vault: base,
+      push: true,
+    });
+  });
+
   it('envoie un nouveau mot de passe maître si Drive n’a pas bougé', async () => {
     const local = await rekey(base, 'nouveau');
     expect(await run(local, base)).toMatchObject({ vault: local, push: true });
