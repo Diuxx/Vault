@@ -5,7 +5,7 @@ import { Settings } from './settings';
 import { VaultSession } from './vault-session';
 import { VaultSync } from './vault-sync';
 
-const activityEvents = ['pointerdown', 'keydown', 'wheel'] as const;
+export const activityEvents = ['pointerdown', 'keydown', 'wheel'] as const;
 
 /** Verrouille à la demande, ou après un temps sans activité. */
 @Injectable({ providedIn: 'root' })

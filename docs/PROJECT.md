@@ -25,6 +25,7 @@ documentation is in English.
 - The master password, keys and decrypted content stay in memory. Never store, log or
   send them. Only encrypted content may leave the device.
 - A password is copied without being displayed. Only the entry sheet can reveal it.
+- Hidden protected links must not reach the page: no title, address or search result.
 - Never silently overwrite a synchronization conflict: merge entry by entry.
 - Use fictitious data only until the security review is complete.
 - The Content Security Policy in `scripts/preview.js` is the target for production.

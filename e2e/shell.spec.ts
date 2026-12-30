@@ -6,6 +6,7 @@ test.use({ serviceWorkers: 'allow' });
 
 const pages = [
   { link: 'Coffre', heading: 'Mots de passe' },
+  { link: 'Warez', heading: 'Warez' },
   { link: 'Générateur', heading: 'Générateur' },
   { link: 'Sauvegarde', heading: 'Sauvegarde' },
 ];

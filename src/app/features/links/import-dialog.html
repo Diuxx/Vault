@@ -1,0 +1,76 @@
+<vault-dialog title="Importer des favoris" (closed)="closed.emit()">
+  @if (found(); as found) {
+    @if (found.folders.length || found.loose.length) {
+      <ul class="bookmark-list" tabindex="0" aria-label="Favoris à importer">
+        @if (found.loose.length) {
+          <li>
+            <label class="nz-choice">
+              <input type="checkbox" [checked]="loose()" (change)="loose.set(!loose())" />
+              <span>Hors dossier</span>
+              <small>{{ plural(found.loose.length, 'lien') }}</small>
+            </label>
+          </li>
+        }
+        @for (folder of found.folders; track $index) {
+          <li [style.--depth]="folder.depth">
+            <label class="nz-choice">
+              <input type="checkbox" [checked]="chosen().has($index)" (change)="toggle($index)" />
+              <span>{{ folder.name }}</span>
+              <small>{{ plural(folder.bookmarks.length, 'lien') }}</small>
+            </label>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p>Rien à importer.</p>
+    }
+    @if (found.duplicates) {
+      <p class="hint field-hint">
+        Déjà dans Warez ou en double dans le fichier : {{ found.duplicates }}.
+      </p>
+    }
+    @if (found.unsupported) {
+      <p class="hint field-hint">Favoris sans adresse web, ignorés : {{ found.unsupported }}.</p>
+    }
+    @if (found.folders.length || found.loose.length) {
+      <div class="nz-form-panel">
+        <vault-folder-picker [control]="destination" />
+        <div class="link-protection">
+          <label class="nz-switch">
+            <input type="checkbox" role="switch" [formControl]="locked" /> Protéger ce que j’importe
+          </label>
+        </div>
+      </div>
+      <div class="nz-alert nz-alert-warning">
+        Le fichier contient tes favoris en clair. Supprime-le après l’import, corbeille comprise.
+      </div>
+    }
+  } @else {
+    <ol class="import-steps">
+      <li>Sur un ordinateur, ouvre le gestionnaire de favoris de ton navigateur.</li>
+      <li>Exporte les favoris. Tu obtiens un fichier HTML.</li>
+      <li>Choisis ce fichier ici, sur l’ordinateur ou après l’avoir copié sur le téléphone.</li>
+    </ol>
+  }
+  <div class="nz-alert nz-alert-error" role="alert">{{ error() }}</div>
+  <div class="nz-dialog-actions">
+    @if (found()) {
+      <button
+        class="nz-button nz-button-primary"
+        type="button"
+        [disabled]="busy() || !count()"
+        (click)="import()"
+      >
+        {{ busy() ? 'Import…' : 'Importer ' + plural(count(), 'lien') }}
+      </button>
+    } @else {
+      <button
+        class="nz-button nz-button-primary"
+        vaultFilePicker=".html,.htm,text/html"
+        (picked)="open($event)"
+      >
+        <svg vaultIcon="upload"></svg> Choisir un fichier
+      </button>
+    }
+  </div>
+</vault-dialog>

@@ -1,4 +1,5 @@
 import { EntryDraft, saveEntry, VaultContent } from './vault-content';
+import { hostOf } from './web-address';
 
 /** Noms de colonnes de Chrome, Firefox, Safari, Bitwarden, KeePassXC et leurs proches. */
 const columns = {
@@ -86,12 +87,6 @@ export function importEntries(
 /** Deux entrées du même site, avec les mêmes identifiant et mot de passe, n'en font qu'une. */
 function identify({ title, site, login, password }: EntryDraft) {
   return JSON.stringify([hostOf(site) || site || title, login, password]);
-}
-
-function hostOf(site: string) {
-  // On saisit souvent une adresse sans « https:// ».
-  const address = /^\w+:\/\//.test(site) ? site : `https://${site}`;
-  return URL.canParse(address) ? new URL(address).hostname.replace(/^www\./, '') : '';
 }
 
 /** Découpe un CSV (RFC 4180). Un champ entre guillemets peut contenir séparateurs et sauts de ligne. */

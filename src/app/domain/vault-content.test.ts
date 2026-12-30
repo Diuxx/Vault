@@ -39,7 +39,7 @@ describe('contenu du coffre', () => {
 
   it('laisse une marque datée à la suppression, et la retire à l’annulation', () => {
     const deleted = deleteEntry(content, 'a', tuesday);
-    expect(deleted).toEqual({ entries: [], deletions: [{ id: 'a', deletedAt: tuesday }] });
+    expect(deleted).toEqual({ ...emptyContent, deletions: [{ id: 'a', deletedAt: tuesday }] });
     const restored = restoreEntry(deleted, content.entries[0], wednesday);
     expect(restored.entries[0]).toEqual({ ...content.entries[0], updatedAt: wednesday });
     expect(restored.deletions).toEqual([]);
@@ -57,6 +57,11 @@ describe('contenu du coffre', () => {
     { entries: [{ ...content.entries[0], category: 'Inconnue' }] },
     { entries: [{ ...content.entries[0], history: [{}] }] },
     { entries: [], deletions: [{ id: 'a' }] },
+    {
+      entries: [],
+      links: [{ id: 'a', title: '', url: '', note: '', updatedAt: '', folderId: 1, locked: true }],
+    },
+    { entries: [], folders: [{ id: 'a', name: '', updatedAt: '', folderId: null }] },
   ])('refuse un contenu invalide (%#)', (value) => {
     expect(parseContent(value)).toBeNull();
   });

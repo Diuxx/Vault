@@ -20,6 +20,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/vault/vault-page.component').then((m) => m.VaultPage),
       },
       {
+        path: 'warez',
+        title: 'Warez · Vault',
+        loadComponent: () => import('./features/links/links-page.component').then((m) => m.LinksPage),
+      },
+      {
         path: 'generateur',
         title: 'Générateur · Vault',
         loadComponent: () =>

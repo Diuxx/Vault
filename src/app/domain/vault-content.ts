@@ -31,24 +31,57 @@ export interface Deletion {
   readonly deletedAt: string;
 }
 
-/** Ce que le coffre contient une fois déchiffré. */
+/** Ce que l'on saisit pour un lien du menu Warez. */
+export interface LinkDraft {
+  readonly title: string;
+  readonly url: string;
+  readonly note: string;
+  /** Dossier qui contient le lien, ou null à la racine du menu. */
+  readonly folderId: string | null;
+  /** Vrai s'il faut le mot de passe maître pour voir le lien, même coffre ouvert. */
+  readonly locked: boolean;
+}
+
+export interface VaultLink extends LinkDraft {
+  readonly id: string;
+  readonly updatedAt: string;
+}
+
+export interface FolderDraft {
+  readonly name: string;
+  /** Dossier qui contient celui-ci, ou null à la racine du menu. */
+  readonly folderId: string | null;
+  /** Vrai s'il faut le mot de passe maître pour voir le contenu. Le nom reste visible. */
+  readonly locked: boolean;
+}
+
+export interface LinkFolder extends FolderDraft {
+  readonly id: string;
+  readonly updatedAt: string;
+}
+
+/** Ce que le coffre contient une fois déchiffré. Les identifiants sont uniques, toutes listes réunies. */
 export interface VaultContent {
   readonly entries: readonly VaultEntry[];
+  readonly links: readonly VaultLink[];
+  readonly folders: readonly LinkFolder[];
   readonly deletions: readonly Deletion[];
 }
 
-export const emptyContent: VaultContent = { entries: [], deletions: [] };
+export const emptyContent: VaultContent = { entries: [], links: [], folders: [], deletions: [] };
 
 /** Vérifie un contenu déchiffré. Renvoie null s'il est invalide. */
 export function parseContent(value: unknown): VaultContent | null {
   if (!isRecord(value)) return null;
-  // Les premiers coffres d'essai, tous vides, n'avaient pas encore de liste de suppressions.
-  const { entries, deletions = [] } = value;
+  // Un coffre créé avant le menu Warez n'a ni liens ni dossiers, et les premiers aucune suppression.
+  const { entries, links = [], folders = [], deletions = [] } = value;
   if (!Array.isArray(entries) || !entries.every(isEntry)) return null;
+  if (!Array.isArray(links) || !links.every(isLink)) return null;
+  if (!Array.isArray(folders) || !folders.every(isFolder)) return null;
   if (!Array.isArray(deletions) || !deletions.every((item) => hasTexts(item, ['id', 'deletedAt']))) {
     return null;
   }
-  return { entries, deletions };
+  return { entries, links, folders, deletions };
 }
 
 /** Crée l'entrée `id`, ou la modifie si elle existe. L'ancien mot de passe passe dans l'historique. */
@@ -71,6 +104,7 @@ export function deleteEntry(content: VaultContent, id: string, now: string): Vau
   const previous = content.entries.find((entry) => entry.id === id);
   const deletedAt = laterThan(previous?.updatedAt, now);
   return {
+    ...content,
     entries: content.entries.filter((entry) => entry.id !== id),
     deletions: [...content.deletions.filter((item) => item.id !== id), { id, deletedAt }],
   };
@@ -83,13 +117,14 @@ export function restoreEntry(content: VaultContent, entry: VaultEntry, now: stri
 }
 
 /** Un appareil à l'heure en retard doit quand même pouvoir remplacer ce qu'il a sous les yeux. */
-function laterThan(previous: string | undefined, now: string) {
+export function laterThan(previous: string | undefined, now: string) {
   if (!previous || now > previous) return now;
   return new Date(Date.parse(previous) + 1).toISOString();
 }
 
 function putEntry(content: VaultContent, entry: VaultEntry): VaultContent {
   return {
+    ...content,
     entries: [...content.entries.filter((item) => item.id !== entry.id), entry],
     deletions: content.deletions.filter((item) => item.id !== entry.id),
   };
@@ -101,6 +136,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function hasTexts(value: unknown, names: readonly string[]) {
   return isRecord(value) && names.every((name) => typeof value[name] === 'string');
+}
+
+function isLink(value: unknown): value is VaultLink {
+  return hasTexts(value, ['id', 'title', 'url', 'note', 'updatedAt']) && hasPlace(value);
+}
+
+function isFolder(value: unknown): value is LinkFolder {
+  return hasTexts(value, ['id', 'name', 'updatedAt']) && hasPlace(value);
+}
+
+function hasPlace(value: unknown) {
+  if (!isRecord(value) || typeof value['locked'] !== 'boolean') return false;
+  return value['folderId'] === null || typeof value['folderId'] === 'string';
 }
 
 function isEntry(value: unknown): value is VaultEntry {
