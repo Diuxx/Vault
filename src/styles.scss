@@ -6,6 +6,28 @@
   display: flex;
 }
 
+// Chaque page tient sur une colonne : au-delà, les lignes s'étirent sans rien montrer de plus.
+.nz-app-shell {
+  --nz-layout-width: 760px;
+}
+
+// La navigation ne tient plus à côté des boutons : elle passe dessous, comme sur les écrans moyens.
+@media (min-width: 591px) {
+  .nz-app-shell .nz-header {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .nz-top-nav {
+    order: 3;
+    width: 100%;
+  }
+
+  .nz-top-nav .nz-nav-link {
+    flex: 1;
+  }
+}
+
 .gate .nz-main {
   display: flex;
   flex-direction: column;
