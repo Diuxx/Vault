@@ -7,7 +7,6 @@ import { VaultSync } from '../../core/vault-sync';
 import { VaultEnvelope } from '../../domain/vault-envelope';
 import { describeError } from '../../domain/vault-error';
 import { FilePicker } from '../../shared/file-picker';
-import { Icon } from '../../shared/icon';
 import { ThemeToggle } from '../../shared/theme-toggle';
 import { UpdateBanner } from '../../shared/update-banner';
 import { CreateForm } from './create-form';
@@ -15,7 +14,7 @@ import { UnlockForm } from './unlock-form';
 
 @Component({
   selector: 'vault-gate-page',
-  imports: [Icon, ThemeToggle, CreateForm, UnlockForm, FilePicker, UpdateBanner],
+  imports: [ThemeToggle, CreateForm, UnlockForm, FilePicker, UpdateBanner],
   templateUrl: './gate-page.component.html',
 })
 export class GatePage {
