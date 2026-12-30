@@ -10,8 +10,9 @@
   }
 </nav>
 <div class="nz-header-actions">
-  <span class="nz-status-indicator" [attr.data-state]="status.tone()">
-    <span class="nz-status-dot" aria-hidden="true"></span> {{ status.label() }}
+  <span class="nz-status-indicator nz-status-persistent" role="status" [attr.data-state]="status.tone()">
+    <span class="nz-status-dot" aria-hidden="true"></span>
+    <span class="nz-status-label">{{ status.label() }}</span>
   </span>
   <button
     class="nz-button nz-button-secondary nz-icon-button"
@@ -24,7 +25,16 @@
   <button vaultThemeToggle></button>
   <details #profile class="nz-dropdown nz-profile-menu">
     <summary class="nz-profile-trigger" aria-label="Compte et réglages">
-      <svg vaultIcon="user"></svg>
+      @if (sync.user()) {
+        <span class="nz-avatar" aria-hidden="true">
+          {{ initial() }}
+          @if (picture(); as source) {
+            <img [src]="source" alt="" referrerpolicy="no-referrer" />
+          }
+        </span>
+      } @else {
+        <svg vaultIcon="user"></svg>
+      }
     </summary>
     <div class="nz-dropdown-panel">
       <div class="nz-profile-heading">
@@ -34,7 +44,7 @@
         } @else {
           <strong>Aucun compte connecté</strong>
         }
-        <small>{{ status.label() }}</small>
+        <small>{{ status.label() }}. {{ status.detail() }}</small>
       </div>
       <hr />
       <a routerLink="/reglages" routerLinkActive ariaCurrentWhenActive="page">

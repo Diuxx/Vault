@@ -84,3 +84,18 @@ test('garde le thème choisi après rechargement', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('button', { name: 'Mode clair' })).toBeVisible();
 });
+
+for (const width of [390, 1280]) {
+  test(`centre la carte du verrou, ${width} px`, async ({ page }) => {
+    const height = 844;
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await createVault(page);
+    await page.getByRole('button', { name: 'Verrouiller le coffre' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Coffre verrouillé');
+    const card = (await page.locator('.nz-sign-in-card').boundingBox())!;
+    expect(Math.abs(card.x + card.width / 2 - width / 2)).toBeLessThan(2);
+    // L'en-tête est un peu plus haut que le pied de page.
+    expect(Math.abs(card.y + card.height / 2 - height / 2)).toBeLessThan(12);
+  });
+}
