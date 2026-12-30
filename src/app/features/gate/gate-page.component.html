@@ -1,98 +1,104 @@
-<div class="nz-workspace gate">
-  <main class="nz-workspace-surface">
-    <div class="nz-workspace-page nz-workspace-page-dotted">
-      <div class="nz-workspace-controls"><button vaultThemeToggle></button></div>
-      <div class="nz-sign-in">
-        <vault-update-banner />
-        <section class="nz-sign-in-card">
-          <img class="logo" src="/brand/vault.svg" width="64" height="64" alt="" />
-          @switch (state()) {
-            @case ('welcome') {
-              <h1>Vault</h1>
-              <p>Tes mots de passe, chiffrés avant de quitter ton appareil.</p>
-              <button
-                class="nz-button nz-button-primary nz-control-lg"
-                type="button"
-                [disabled]="busy()"
-                (click)="connect()"
-              >
-                Se connecter avec Google
-              </button>
-              <label class="nz-choice">
-                <input
-                  #copy
-                  type="checkbox"
-                  [checked]="keepCopy()"
-                  (change)="keepCopy.set(copy.checked)"
-                />
-                <span>
-                  Garder une copie sur cet appareil, pour ouvrir le coffre hors ligne. À décocher sur un
-                  appareil partagé.
-                </span>
-              </label>
-              <button
-                class="nz-button nz-button-secondary nz-control-lg"
-                type="button"
-                (click)="state.set('missing')"
-              >
-                Continuer sans compte
-              </button>
-              <button
-                class="nz-button nz-button-ghost"
-                [vaultFilePicker]="exportTypes"
-                (picked)="openExport($event)"
-              >
-                Restaurer un export
-              </button>
-              <p class="hint">
-                Google donne accès au fichier chiffré. Seul ton mot de passe maître l’ouvre.
-              </p>
-            }
-            @case ('remote') {
-              <h1>Coffre verrouillé</h1>
-              <p>
-                Cet appareil ne garde pas de copie. Vault récupère le coffre dans Google Drive à chaque
-                ouverture.
-              </p>
-              <button
-                class="nz-button nz-button-primary nz-control-lg"
-                type="button"
-                [disabled]="busy()"
-                (click)="connect()"
-              >
-                {{ busy() ? 'Récupération…' : 'Récupérer le coffre' }}
-              </button>
-            }
-            @case ('restore') {
-              <vault-unlock-form [file]="backup()" (opened)="enter()" />
-              <button class="nz-button nz-button-ghost" type="button" (click)="state.set('welcome')">
-                Annuler
-              </button>
-            }
-            @case ('missing') {
-              @if (sync.user(); as user) {
-                <p>Le Google Drive de {{ user.email }} ne contient pas encore de coffre.</p>
-              }
-              <vault-create-form (opened)="enter()" />
-            }
-            @case ('locked') {
-              <vault-unlock-form (opened)="enter()" />
-            }
-            @case ('failed') {
-              <h1>Vault</h1>
-              <div class="nz-alert nz-alert-error" role="alert">
-                Le stockage de cet appareil est inaccessible. Vérifie que la navigation privée est
-                désactivée, puis recharge la page.
-              </div>
-            }
-            @default {
-              <h1>Vault</h1>
-            }
+<div class="nz-app-shell gate">
+  <div class="nz-app-decoration" aria-hidden="true">
+    <div class="nz-spectrum"><div class="nz-spectrum__shape"></div></div>
+  </div>
+  <header class="nz-header">
+    <span class="nz-brand"><img src="/brand/vault.svg" width="32" height="32" alt="" />Vault</span>
+    <div class="nz-header-actions"><button vaultThemeToggle></button></div>
+  </header>
+  <main class="nz-main">
+    <vault-update-banner />
+    <div class="nz-sign-in">
+      <section class="nz-sign-in-card">
+        <img class="logo" src="/brand/vault.svg" width="64" height="64" alt="" />
+        @switch (state()) {
+          @case ('welcome') {
+            <h1>Vault</h1>
+            <p>Tes mots de passe, chiffrés avant de quitter ton appareil.</p>
+            <button
+              class="nz-button nz-button-primary nz-control-lg"
+              type="button"
+              [disabled]="busy()"
+              (click)="connect()"
+            >
+              Se connecter avec Google
+            </button>
+            <label class="nz-choice">
+              <input
+                #copy
+                type="checkbox"
+                [checked]="keepCopy()"
+                (change)="keepCopy.set(copy.checked)"
+              />
+              <span>
+                Garder une copie sur cet appareil, pour ouvrir le coffre hors ligne. À décocher sur un
+                appareil partagé.
+              </span>
+            </label>
+            <button
+              class="nz-button nz-button-secondary nz-control-lg"
+              type="button"
+              (click)="state.set('missing')"
+            >
+              Continuer sans compte
+            </button>
+            <button
+              class="nz-button nz-button-ghost"
+              [vaultFilePicker]="exportTypes"
+              (picked)="openExport($event)"
+            >
+              Restaurer un export
+            </button>
+            <p class="hint">
+              Google donne accès au fichier chiffré. Seul ton mot de passe maître l’ouvre.
+            </p>
           }
-          <div class="nz-alert nz-alert-error" role="alert">{{ error() }}</div>
-        </section>
-        <p class="hint">Version d’essai. N’y mets que des comptes peu sensibles.</p>
-      </div>
+          @case ('remote') {
+            <h1>Coffre verrouillé</h1>
+            <p>
+              Cet appareil ne garde pas de copie. Vault récupère le coffre dans Google Drive à chaque
+              ouverture.
+            </p>
+            <button
+              class="nz-button nz-button-primary nz-control-lg"
+              type="button"
+              [disabled]="busy()"
+              (click)="connect()"
+            >
+              {{ busy() ? 'Récupération…' : 'Récupérer le coffre' }}
+            </button>
+          }
+          @case ('restore') {
+            <vault-unlock-form [file]="backup()" (opened)="enter()" />
+            <button class="nz-button nz-button-ghost" type="button" (click)="state.set('welcome')">
+              Annuler
+            </button>
+          }
+          @case ('missing') {
+            @if (sync.user(); as user) {
+              <p>Le Google Drive de {{ user.email }} ne contient pas encore de coffre.</p>
+            }
+            <vault-create-form (opened)="enter()" />
+          }
+          @case ('locked') {
+            <vault-unlock-form (opened)="enter()" />
+          }
+          @case ('failed') {
+            <h1>Vault</h1>
+            <div class="nz-alert nz-alert-error" role="alert">
+              Le stockage de cet appareil est inaccessible. Vérifie que la navigation privée est
+              désactivée, puis recharge la page.
+            </div>
+          }
+          @default {
+            <h1>Vault</h1>
+          }
+        }
+        <div class="nz-alert nz-alert-error" role="alert">{{ error() }}</div>
+      </section>
     </div>
   </main>
+  <footer class="nz-footer">
+    <span>Version d’essai. N’y mets que des comptes peu sensibles.</span>
+  </footer>
 </div>

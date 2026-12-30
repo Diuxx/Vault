@@ -1,4 +1,4 @@
-import { afterNextRender, Component, ElementRef, inject, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { menu } from '../app.menu';
 import { describeIdentityError } from '../core/identity-api';
@@ -21,6 +21,15 @@ export class Header {
   private readonly notifications = inject(Notifications);
   protected readonly vaultLock = inject(VaultLock);
   private readonly profile = viewChild.required<ElementRef<HTMLDetailsElement>>('profile');
+
+  protected readonly initial = computed(() => {
+    const user = this.sync.user();
+    return Array.from(user?.name || user?.email || '')[0]?.toUpperCase();
+  });
+  protected readonly picture = computed(() => {
+    const url = this.sync.user()?.picture;
+    return url?.startsWith('https://') ? url : null;
+  });
 
   constructor() {
     afterNextRender(() => window.nicolabzComponents.initializeDropdown(this.profile().nativeElement));

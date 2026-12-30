@@ -2,7 +2,12 @@ import { BrowserContext } from '@playwright/test';
 
 /** Imite les routes de Nicolabz Identity que Vault utilise, avec un seul fichier partagé. */
 export class FakeIdentity {
-  user = { id: 1, name: 'Camille Exemple', email: 'camille@example.org' };
+  user = {
+    id: 1,
+    name: 'Camille Exemple',
+    email: 'camille@example.org',
+    picture: null as string | null,
+  };
   document: { version: number; data: any } = { version: 0, data: null };
   driveExpired = false;
   writes = 0;

@@ -97,7 +97,9 @@ test('réunit deux appareils modifiés hors ligne, sans aucune perte', async ({ 
   await second.context.unroute('http://localhost:3000/**');
   await editPassword(first.page, 'Banque Horizon', 'secret-telephone');
   await addEntry(first.page, 'Forum vélo', 'secret-velo');
-  await expect(first.page.getByRole('main').getByText('Hors ligne, à envoyer')).toBeVisible();
+  await expect(
+    first.page.getByRole('main').getByText('Des changements ne sont pas encore dans Drive.'),
+  ).toBeVisible();
   await editPassword(second.page, 'Banque Horizon', 'secret-ordinateur');
   await addEntry(second.page, 'Boîte mail', 'secret-mail');
 
@@ -157,7 +159,9 @@ test('ne contacte pas Google sans demande, puis relie un coffre local', async ({
   });
   await createVault(page);
   await addEntry(page, 'Banque Horizon', 'secret-fictif-1');
-  await expect(page.getByRole('main').getByText('Sur cet appareil seulement')).toBeVisible();
+  await expect(
+    page.getByRole('main').getByText('Ton coffre n’existe que sur cet appareil.'),
+  ).toBeVisible();
   expect(calls).toEqual([]);
 
   await page.getByRole('navigation').getByRole('link', { name: 'Sauvegarde' }).click();
@@ -214,7 +218,11 @@ test('signale une session ou une autorisation expirée, puis reprend', async ({ 
   const { page, session } = await firstDevice(browser);
   session.signedIn = false;
   await addEntry(page, 'Banque Horizon', 'secret-fictif-1');
-  await expect(page.getByRole('main').getByText('Non synchronisé, à envoyer')).toBeVisible();
+  await expect(
+    page
+      .getByRole('main')
+      .getByText('Compte à reconnecter. Des changements ne sont pas encore dans Drive.'),
+  ).toBeVisible();
   await page.getByRole('link', { name: 'Voir pourquoi' }).click();
   await page.getByRole('button', { name: 'Se reconnecter à Google' }).click();
   await expect(page).toHaveURL('/verrou');
@@ -230,7 +238,7 @@ test('signale une session ou une autorisation expirée, puis reprend', async ({ 
 
 test('n’envoie rien vers un autre compte Google', async ({ browser }) => {
   const { page } = await firstDevice(browser);
-  identity.user = { id: 2, name: 'Autre', email: 'autre@example.org' };
+  identity.user = { id: 2, name: 'Autre', email: 'autre@example.org', picture: null };
   const { writes } = identity;
   await addEntry(page, 'Banque Horizon', 'secret-fictif-1');
   await page.getByRole('link', { name: 'Voir pourquoi' }).click();
@@ -325,7 +333,9 @@ test('prévient avant de perdre un changement sans copie locale', async ({ brows
   await context.unroute('http://localhost:3000/**');
   await context.route('http://localhost:3000/**', (route) => route.abort());
   await addEntry(page, 'Forum vélo', 'secret-velo');
-  await expect(page.getByRole('main').getByText('Hors ligne, à envoyer')).toBeVisible();
+  await expect(
+    page.getByRole('main').getByText('Des changements ne sont pas encore dans Drive.'),
+  ).toBeVisible();
   const lock = page.getByRole('button', { name: 'Verrouiller le coffre' });
   await lock.click();
   const dialog = page.getByRole('dialog');
@@ -398,7 +408,9 @@ test('dit au verrouillage automatique que des changements sont perdus', async ({
   await context.unroute('http://localhost:3000/**');
   await context.route('http://localhost:3000/**', (route) => route.abort());
   await addEntry(page, 'Forum vélo', 'secret-velo');
-  await expect(page.getByRole('main').getByText('Hors ligne, à envoyer')).toBeVisible();
+  await expect(
+    page.getByRole('main').getByText('Des changements ne sont pas encore dans Drive.'),
+  ).toBeVisible();
   await page.clock.install();
   await page.getByRole('heading', { level: 1 }).click();
   await page.clock.runFor(5 * 60_000);
@@ -416,4 +428,43 @@ test('respecte le refus de la copie après une première connexion abandonnée',
   await fillNewVault(page);
   await synced(page);
   await expectNoVault(page);
+});
+
+const status = (page: Page) => page.getByRole('banner').getByRole('status');
+
+test('montre la photo du compte et son état dans l’en-tête', async ({ browser }) => {
+  const picture = 'https://lh3.googleusercontent.com/a/exemple=s96-c';
+  identity.user = { ...identity.user, picture };
+  const { page, context } = await openDevice(browser);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await context.route(picture, (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#3a7"/></svg>',
+    }),
+  );
+  await page.getByRole('button', { name: 'Se connecter avec Google' }).click();
+  await fillNewVault(page);
+  await expect(status(page)).toHaveText('Synchronisé');
+  await expect(page.locator('.nz-avatar img')).toHaveJSProperty('naturalWidth', 96);
+
+  identity.driveExpired = true;
+  await addEntry(page, 'Banque Horizon', 'secret-fictif-1');
+  await expect(status(page)).toHaveText('Drive à réautoriser');
+  await expect(status(page)).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});
+
+test('garde l’initiale quand la photo du compte ne se charge pas', async ({ browser }) => {
+  const picture = 'https://lh3.googleusercontent.com/a/absente=s96-c';
+  identity.user = { ...identity.user, picture };
+  const { page, context } = await openDevice(browser);
+  await context.route(picture, (route) => route.abort());
+  await page.getByRole('button', { name: 'Se connecter avec Google' }).click();
+  await fillNewVault(page);
+  await expect(page.locator('.nz-avatar img')).toHaveAttribute('hidden');
+  await expect(page.locator('.nz-avatar')).toContainText('C');
 });

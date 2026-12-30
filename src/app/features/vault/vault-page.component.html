@@ -2,7 +2,7 @@
   <div>
     <h1>Mots de passe</h1>
     <p>
-      {{ summary() }} {{ status.label() }}.
+      {{ summary() }} {{ status.label() }}. {{ status.detail() }}
       @if (status.needsAction()) {
         <a routerLink="/sauvegarde">Voir pourquoi</a>
       }

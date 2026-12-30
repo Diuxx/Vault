@@ -1,7 +1,7 @@
 # Architecture summary
 
 - Angular 22 standalone, zoneless application. `src/app/app.routes.ts` opens on
-  `/verrou` (full-screen workspace layout). `/coffre`, `/warez`, `/generateur`, `/sauvegarde` and
+  `/verrou` (app shell without navigation). `/coffre`, `/warez`, `/generateur`, `/sauvegarde` and
   `/reglages` are lazy children of `layout/shell.ts` (app shell layout).
 - `core/vault-session.ts` holds the opened vault in a signal, in memory only. Route guards in
   `core/session.guards.ts` require it for every screen except the lock. A reload locks.
