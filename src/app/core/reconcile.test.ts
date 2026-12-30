@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { saveLink } from '../domain/links';
 import { emptyContent, saveEntry, VaultContent } from '../domain/vault-content';
 import { markOf } from '../domain/vault-envelope';
 import { DeriveKey } from './argon2';
@@ -42,6 +43,22 @@ describe('reconcile', () => {
     const result = await run(base, remote);
     expect(result).toMatchObject({ push: false, merged: false });
     expect(result.vault.envelope).toEqual(remote.envelope);
+  });
+
+  it('garde la version du fichier de Drive quand il a des liens', async () => {
+    const link = {
+      title: 'Forum',
+      url: 'https://forum.example/',
+      note: '',
+      folderId: null,
+      locked: false,
+    };
+    const content = saveLink(base.content, 'l', link, '2026-12-29T10:00:00.000Z');
+    const remote = await updateVault(base, content);
+    const { vault, push } = await run(base, remote);
+    expect(push).toBe(false);
+    expect(vault.envelope).toEqual(remote.envelope);
+    expect(vault.envelope.version).toBe(2);
   });
 
   it('réunit deux changements', async () => {

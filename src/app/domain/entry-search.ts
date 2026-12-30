@@ -24,6 +24,6 @@ function matchesFilter(entry: VaultEntry, filter: EntryFilter) {
   return filter === 'Favoris' ? entry.favorite : entry.category === filter;
 }
 
-function simplify(text: string) {
+export function simplify(text: string) {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }

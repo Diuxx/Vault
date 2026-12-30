@@ -13,6 +13,7 @@ It is ready for a trial period: use it with a few low-risk accounts and keep ano
 - Optionally synchronize the encrypted vault with Google Drive and merge changes from several devices.
 - Install it as an app and open the local vault offline, or keep no copy on a shared device.
 - Import a CSV from a browser or password manager; export and restore an encrypted backup.
+- Keep links in nested folders, protect some with the master password, and import browser bookmarks.
 - Generate passwords, and lock automatically after a period of inactivity.
 - Light and dark themes from the Nicolabz design system.
 

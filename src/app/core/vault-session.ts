@@ -75,12 +75,23 @@ export class VaultSession {
     this.opened.set(vault);
   }
 
-  /** Ajoute les entrées d'un export au coffre ouvert. Renvoie le nombre d'entrées retrouvées. */
+  /** Vérifie que la personne devant l'écran connaît le mot de passe maître. Échoue sinon. */
+  async checkMasterPassword(password: string) {
+    const envelope = this.envelope();
+    if (!envelope) throw new VaultError('locked');
+    await openVault(password, envelope, this.deriveKey);
+  }
+
+  /** Ajoute le contenu d'un export au coffre ouvert. Renvoie ce qui a été retrouvé. */
   async restore(password: string, file: unknown) {
     const backup = await openVault(password, file, this.deriveKey);
-    const before = this.content().entries.length;
+    const before = this.content();
     await this.update((content) => restoreBackup(content, backup.content, new Date().toISOString()));
-    return this.content().entries.length - before;
+    const after = this.content();
+    return {
+      entries: after.entries.length - before.entries.length,
+      links: after.links.length - before.links.length,
+    };
   }
 
   /** Change aussi la clé du coffre : une ancienne copie et son mot de passe n'ouvrent pas la suite. */

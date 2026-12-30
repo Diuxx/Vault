@@ -2,6 +2,7 @@ import { Injector } from '@angular/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { VaultEnvelope } from '../domain/vault-envelope';
 import { deleteEntry, emptyContent, saveEntry } from '../domain/vault-content';
+import { saveLink } from '../domain/links';
 import { VaultError } from '../domain/vault-error';
 import { DeriveKey } from './argon2';
 import { DERIVE_KEY } from './key-derivation';
@@ -71,6 +72,31 @@ describe('VaultSession', () => {
     expect(session.unlocked()).toBe(false);
     await session.unlock(password);
     expect(session.unlocked()).toBe(true);
+  });
+
+  it('vérifie le mot de passe maître sans fermer le coffre', async () => {
+    await expect(session.checkMasterPassword(password)).resolves.toBeUndefined();
+    await expect(session.checkMasterPassword('autre')).rejects.toMatchObject({ code: 'wrong-password' });
+    expect(session.unlocked()).toBe(true);
+    session.lock();
+    await expect(session.checkMasterPassword(password)).rejects.toMatchObject({ code: 'locked' });
+  });
+
+  it('marque le fichier d’une version plus récente dès qu’il a des liens', async () => {
+    await session.update(add('a'));
+    expect(storage.file?.version).toBe(1);
+    const link = {
+      title: 'Forum',
+      url: 'https://forum.example/',
+      note: '',
+      folderId: null,
+      locked: true,
+    };
+    await session.update((content) => saveLink(content, 'l', link, '2026-12-29T10:00:00.000Z'));
+    expect(storage.file?.version).toBe(2);
+    session.lock();
+    await session.unlock(password);
+    expect(session.content().links).toMatchObject([link]);
   });
 
   it('exige le mot de passe actuel pour le changer', async () => {
@@ -156,7 +182,7 @@ describe('VaultSession', () => {
     await session.update((content) => deleteEntry(content, 'a', '2026-12-29T11:00:00.000Z'));
     await session.update(add('c'));
     await session.changeMasterPassword(password, nextPassword);
-    expect(await session.restore(password, file)).toBe(1);
+    expect(await session.restore(password, file)).toEqual({ entries: 1, links: 0 });
     expect(ids(session).sort()).toEqual(['a', 'b', 'c']);
     expect(session.content().deletions).toEqual([]);
   });

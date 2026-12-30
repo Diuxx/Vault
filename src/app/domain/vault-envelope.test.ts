@@ -11,7 +11,7 @@ describe('parseEnvelope', () => {
   });
 
   it('signale un format plus récent', () => {
-    expect(() => parseEnvelope({ ...file, version: 2 })).toThrow(
+    expect(() => parseEnvelope({ ...file, version: 3 })).toThrow(
       expect.objectContaining({ code: 'unsupported' }),
     );
   });

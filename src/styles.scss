@@ -285,3 +285,175 @@
     overflow-wrap: anywhere;
   }
 }
+
+// Menu Warez.
+.link-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 4px -8px;
+  padding: 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 8px;
+    color: inherit;
+    overflow-wrap: anywhere;
+  }
+
+  .nz-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.link-header {
+  h1 {
+    overflow-wrap: anywhere;
+  }
+
+  > :first-child {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 590px) {
+  .link-header .nz-page-actions {
+    width: 100%;
+
+    .nz-button {
+      flex: 1 1 auto;
+      padding-inline: 10px;
+    }
+  }
+}
+
+.entry-list a.nz-list-row {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.entry-list .nz-list-row > .nz-icon {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+.nz-button.link-more {
+  flex: none;
+  width: 52px;
+  min-height: 64px;
+  border-radius: var(--radius-lg);
+}
+
+.link-guard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--color-success-surface);
+  color: var(--color-success);
+  font-size: 14px;
+
+  span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  b {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.link-search-note {
+  margin: 12px 4px 0;
+  text-align: start;
+}
+
+.link-protection {
+  display: block;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+
+  .hint {
+    margin-top: 6px;
+    text-align: start;
+  }
+}
+
+.nz-dialog .nz-form-panel .link-protection {
+  .nz-switch {
+    display: flex;
+    margin: 0;
+  }
+
+  input {
+    margin: 0;
+  }
+}
+
+.nz-dialog a.entry-main-action {
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+.import-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.bookmark-list {
+  max-height: 40vh;
+  margin: 0 0 14px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+
+  li {
+    padding-inline-start: calc(var(--depth, 0) * 24px);
+  }
+
+  .nz-choice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+  }
+
+  span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    flex: none;
+    margin: 0;
+    color: var(--color-text-secondary);
+  }
+}
+
+.bookmark-list + .hint {
+  margin-top: 0;
+}
+
+.bookmark-list ~ .nz-alert {
+  margin-top: 12px;
+}

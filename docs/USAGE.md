@@ -39,6 +39,25 @@ guaranteed: Firefox and Safari can require a click, and a system clipboard histo
 The vault locks after 5 minutes without activity; an unsaved form is then lost. Both delays can be
 changed in the settings.
 
+## Links (Warez menu)
+
+Links are saved in the same encrypted file as the entries. Folders can be nested. Only `http` and `https`
+addresses are accepted.
+
+A link or a folder can be protected. A protected link shows only **Lien protégé**; a protected folder
+shows its name, not its content. The master password reveals every protected item at once. They are hidden
+again after one minute without activity, or when leaving the menu; an unsaved form is then closed. While
+hidden, they are left out of the search.
+
+This protection covers a device left with the vault open. It adds no encryption: whoever knows the master
+password can see everything.
+
+**Importer** reads the HTML bookmark file exported by a desktop browser, up to 20 MiB. The preview lets you
+choose folders. Addresses already saved and bookmarks that are not web pages are skipped. The file is in plain text: delete it afterwards.
+
+Once a vault contains a link or a folder, a Vault version older than this menu refuses to open it and asks
+for a reload, instead of silently dropping the links. This also applies to exports.
+
 ## Google Drive
 
 Vault stores one encrypted file per Google account through Nicolabz Identity. An administrator first
@@ -59,7 +78,8 @@ locks. Changes made offline are sent when the network returns while the vault is
 next unlock. Signing out of Google also signs out of the other Nicolabz applications; the local vault
 stays on the device.
 
-The encrypted file must stay below 1 MiB, about 1,500 entries.
+The encrypted file must stay below 1 MiB, about 1,500 entries. An import of bookmarks that would exceed it
+is refused.
 
 ## Local copy
 
@@ -79,7 +99,7 @@ From **Sauvegarde**:
 
 - **Exporter** downloads `coffre-<date>.vault.json`, the encrypted vault. It opens with the master
   password used at that time, even if it changes later.
-- **Restaurer un export** adds missing entries back, including deleted ones. Entries still in the vault
+- **Restaurer un export** adds missing entries and links back, including deleted ones. Those still in the vault
   keep their latest version. The first screen of a blank browser can also start from an export.
 - **Importer un CSV** accepts exports with a header row from Chrome, Firefox, Safari, Bitwarden,
   KeePassXC and similar tools, up to 5 MiB. Every entry goes to the **Perso** category. Rows without a

@@ -65,6 +65,26 @@ test('récupère le coffre sur un deuxième appareil, sans envoyer de texte lisi
   await expect(row(second.page, 'Banque Horizon')).toBeVisible();
 });
 
+test('retrouve un lien protégé sur un deuxième appareil', async ({ browser }) => {
+  const first = await firstDevice(browser);
+  const openLinks = (page: Page) =>
+    page.getByRole('navigation').getByRole('link', { name: 'Warez' }).click();
+  await openLinks(first.page);
+  await first.page.getByRole('button', { name: 'Ajouter' }).click();
+  await first.page.getByLabel('Adresse', { exact: true }).fill('https://discret.example');
+  await first.page.getByRole('switch').check();
+  const writes = identity.writes;
+  await first.page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect.poll(() => identity.writes).toBeGreaterThan(writes);
+  expect(identity.document.data.version).toBe(2);
+  expect(JSON.stringify(identity.document.data)).not.toContain('discret');
+
+  const second = await secondDevice(browser);
+  await openLinks(second.page);
+  await expect(row(second.page, 'Lien protégé')).toBeVisible();
+  expect(await second.page.content()).not.toContain('discret');
+});
+
 test('réunit deux appareils modifiés hors ligne, sans aucune perte', async ({ browser }) => {
   const first = await firstDevice(browser);
   await addEntry(first.page, 'Banque Horizon', 'secret-initial');

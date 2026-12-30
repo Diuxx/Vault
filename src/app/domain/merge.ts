@@ -1,8 +1,14 @@
+import { restoreLinks } from './links';
 import { Deletion, OldPassword, restoreEntry, VaultContent, VaultEntry } from './vault-content';
 
+interface Dated {
+  readonly id: string;
+  readonly updatedAt: string;
+}
+
 /**
- * Réunit deux versions d'un coffre. Pour chaque entrée, la modification la plus récente gagne et
- * l'autre mot de passe reste dans l'historique. Le résultat ne dépend pas de l'ordre des arguments,
+ * Réunit deux versions d'un coffre. Pour chaque élément, la modification la plus récente gagne ;
+ * l'autre mot de passe d'une entrée reste dans son historique. Le résultat ne dépend pas de l'ordre des arguments,
  * pour que deux appareils arrivent au même contenu.
  */
 export function mergeContents(a: VaultContent, b: VaultContent): VaultContent {
@@ -11,39 +17,61 @@ export function mergeContents(a: VaultContent, b: VaultContent): VaultContent {
     const known = deletions.get(deletion.id);
     if (!known || deletion.deletedAt > known.deletedAt) deletions.set(deletion.id, deletion);
   }
-  const entries = new Map<string, VaultEntry>();
-  for (const entry of [...a.entries, ...b.entries]) {
-    const known = entries.get(entry.id);
-    entries.set(entry.id, known ? mergeEntries(known, entry) : entry);
+  return {
+    entries: mergeItems([...a.entries, ...b.entries], deletions, mergeEntries),
+    links: mergeItems([...a.links, ...b.links], deletions, newest),
+    folders: mergeItems([...a.folders, ...b.folders], deletions, newest),
+    deletions: [...deletions.values()],
+  };
+}
+
+/** Réunit les éléments de même identifiant, puis départage chacun avec sa suppression éventuelle. */
+function mergeItems<T extends Dated>(
+  items: readonly T[],
+  deletions: Map<string, Deletion>,
+  merge: (a: T, b: T) => T,
+) {
+  const merged = new Map<string, T>();
+  for (const item of items) {
+    const known = merged.get(item.id);
+    merged.set(item.id, known ? merge(known, item) : item);
   }
-  for (const entry of entries.values()) {
-    const deletion = deletions.get(entry.id);
+  for (const item of merged.values()) {
+    const deletion = deletions.get(item.id);
     if (!deletion) continue;
-    if (deletion.deletedAt >= entry.updatedAt) entries.delete(entry.id);
-    else deletions.delete(entry.id);
+    if (deletion.deletedAt >= item.updatedAt) merged.delete(item.id);
+    else deletions.delete(item.id);
   }
-  return { entries: [...entries.values()], deletions: [...deletions.values()] };
+  return [...merged.values()];
 }
 
 /**
- * Ajoute au coffre ouvert les entrées d'une sauvegarde. Une entrée supprimée depuis revient ;
- * une entrée présente des deux côtés garde sa version la plus récente.
+ * Ajoute au coffre ouvert le contenu d'une sauvegarde. Un élément supprimé depuis revient ;
+ * un élément présent des deux côtés garde sa version la plus récente.
  */
 export function restoreBackup(content: VaultContent, backup: VaultContent, now: string): VaultContent {
-  const kept = new Set(content.entries.map((entry) => entry.id));
-  const missing = backup.entries.filter((entry) => !kept.has(entry.id));
-  const restored = missing.reduce((result, entry) => restoreEntry(result, entry, now), content);
+  const missing = <T extends Dated>(saved: readonly T[], kept: readonly T[]) => {
+    const ids = new Set(kept.map((item) => item.id));
+    return saved.filter((item) => !ids.has(item.id));
+  };
+  const links = missing(backup.links, content.links);
+  const folders = missing(backup.folders, content.folders);
+  const restored = missing(backup.entries, content.entries).reduce(
+    (result, entry) => restoreEntry(result, entry, now),
+    restoreLinks(content, { links, folders }, now),
+  );
   // Les suppressions de la sauvegarde ne doivent rien retirer du coffre.
-  return mergeContents(restored, { entries: backup.entries, deletions: [] });
+  return mergeContents(restored, { ...backup, deletions: [] });
 }
 
-/** Compare deux contenus, sans tenir compte de l'ordre des entrées ni de celui des champs. */
+/** Compare deux contenus, sans tenir compte de l'ordre des éléments ni de celui des champs. */
 export function isSameContent(a: VaultContent, b: VaultContent) {
   return serialize(sortById(a)) === serialize(sortById(b));
 }
 
 function mergeEntries(a: VaultEntry, b: VaultEntry): VaultEntry {
-  const [winner, loser] = isNewer(a, b) ? [a, b] : [b, a];
+  const winner = newest(a, b);
+  const loser = winner === a ? b : a;
   const replaced = { password: loser.password, replacedAt: winner.updatedAt };
   const older = [...winner.history, ...loser.history];
   const known = [winner, ...older].some((item) => item.password === loser.password);
@@ -56,10 +84,10 @@ function mergeEntries(a: VaultEntry, b: VaultEntry): VaultEntry {
   return { ...winner, history: [...history.values()].sort(byMostRecent) };
 }
 
-function isNewer(a: VaultEntry, b: VaultEntry) {
-  if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt;
+function newest<T extends Dated>(a: T, b: T) {
+  if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt ? a : b;
   // À date égale, il faut un choix identique sur tous les appareils, quel que soit l'historique réuni.
-  return serialize({ ...a, history: [] }) >= serialize({ ...b, history: [] });
+  return serialize({ ...a, history: [] }) >= serialize({ ...b, history: [] }) ? a : b;
 }
 
 function byMostRecent(a: OldPassword, b: OldPassword) {
@@ -71,6 +99,8 @@ function sortById(content: VaultContent): VaultContent {
   const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   return {
     entries: [...content.entries].sort(byId),
+    links: [...content.links].sort(byId),
+    folders: [...content.folders].sort(byId),
     deletions: [...content.deletions].sort(byId),
   };
 }

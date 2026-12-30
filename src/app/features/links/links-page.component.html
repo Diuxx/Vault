@@ -1,0 +1,214 @@
+@if (folder()) {
+  <nav aria-label="Fil d’Ariane">
+    <ol class="link-path">
+      <li>
+        <a routerLink="/warez"><svg vaultIcon="arrow-left"></svg>Warez</a>
+      </li>
+      @if (!closed()) {
+        @for (parent of path(); track parent.id) {
+          <li>
+            <svg vaultIcon="chevron-right"></svg>
+            <a routerLink="/warez" [queryParams]="{ dossier: parent.id }">{{ parent.name }}</a>
+          </li>
+        }
+      }
+    </ol>
+  </nav>
+}
+<div class="nz-page-header link-header">
+  <div>
+    @if (folder(); as folder) {
+      <h1>{{ nameOf(folder) }}</h1>
+      <p>{{ describe(folder) }}.</p>
+    } @else {
+      <h1>Warez</h1>
+      <p>Tes liens, chiffrés avec tes mots de passe.</p>
+    }
+  </div>
+  @if (!closed()) {
+    <div class="nz-page-actions">
+      <button
+        class="nz-button nz-button-primary"
+        type="button"
+        (click)="view.set({ kind: 'link-form' })"
+      >
+        <svg vaultIcon="plus"></svg> Ajouter
+      </button>
+      <button
+        class="nz-button nz-button-secondary"
+        type="button"
+        (click)="view.set({ kind: 'folder-form' })"
+      >
+        <svg vaultIcon="folder"></svg> Dossier
+      </button>
+      <button class="nz-button nz-button-secondary" type="button" (click)="view.set({ kind: 'import' })">
+        <svg vaultIcon="upload"></svg> Importer
+      </button>
+    </div>
+  }
+</div>
+
+@if (guard.visible()) {
+  <div class="link-guard">
+    <svg vaultIcon="shield-check"></svg>
+    <span>
+      Éléments protégés visibles, encore <b>{{ guard.remaining() }} s</b>
+    </span>
+    <button class="nz-button nz-button-secondary" type="button" (click)="guard.hide()">Masquer</button>
+  </div>
+}
+
+@if (closed()) {
+  <div class="nz-panel nz-empty-state">
+    <svg vaultIcon="lock" class="nz-icon-lg"></svg>
+    <h2>Contenu protégé</h2>
+    <p>Entre ton mot de passe maître pour voir ce dossier.</p>
+    <button class="nz-button nz-button-primary" type="button" (click)="view.set({ kind: 'reveal' })">
+      Déverrouiller
+    </button>
+  </div>
+} @else {
+  <div class="entry-tools">
+    <div class="nz-search-field">
+      <svg vaultIcon="search"></svg>
+      <input
+        #search
+        type="search"
+        aria-label="Rechercher un lien ou un dossier"
+        placeholder="Rechercher un lien, un dossier…"
+        autocomplete="off"
+        spellcheck="false"
+        [value]="query()"
+        (input)="query.set(search.value)"
+      />
+    </div>
+  </div>
+  @if (empty()) {
+    <div class="nz-panel nz-empty-state">
+      @if (searching()) {
+        <svg vaultIcon="search" class="nz-icon-lg"></svg>
+        <h2>Aucun résultat</h2>
+        <p>Rien ne correspond à cette recherche.</p>
+      } @else {
+        <svg vaultIcon="link" class="nz-icon-lg"></svg>
+        <h2>Aucun lien</h2>
+        <p>Ajoute un lien ou un dossier, ou importe les favoris de ton navigateur.</p>
+      }
+    </div>
+  } @else {
+    <ul class="entry-list">
+      @for (item of shown().folders; track item.id) {
+        <li class="nz-row-actions">
+          <a
+            class="nz-button nz-list-row nz-list-row-detail"
+            [href]="'/warez?dossier=' + item.id"
+            (click)="enter($event, item)"
+          >
+            <span class="nz-icon-badge nz-tone-1" aria-hidden="true"
+              ><svg vaultIcon="folder"></svg
+            ></span>
+            <span class="nz-row-copy">
+              <strong>{{ nameOf(item) }}</strong>
+              <small>{{ searching() ? placeOf(item) : describe(item) }}</small>
+            </span>
+            @if (item.locked) {
+              <svg vaultIcon="lock" class="nz-icon-sm"></svg>
+            }
+            <svg vaultIcon="chevron-right" class="nz-icon-sm"></svg>
+          </a>
+          <button
+            class="nz-button nz-button-secondary nz-icon-button link-more"
+            type="button"
+            [attr.aria-label]="'Modifier le dossier ' + nameOf(item)"
+            (click)="edit(item)"
+          >
+            <svg vaultIcon="ellipsis"></svg>
+          </button>
+        </li>
+      }
+      @for (item of shown().links; track item.id) {
+        <li class="nz-row-actions">
+          <a
+            class="nz-button nz-list-row nz-list-row-detail"
+            target="_blank"
+            rel="noopener noreferrer"
+            [href]="item.url"
+          >
+            <span class="nz-icon-badge nz-tone-8 entry-letter" aria-hidden="true">{{
+              item.title[0]
+            }}</span>
+            <span class="nz-row-copy">
+              <strong>{{ item.title }}</strong>
+              <small>{{ searching() ? placeOf(item) : hostOf(item.url) }}</small>
+            </span>
+            @if (item.locked) {
+              <svg vaultIcon="lock" class="nz-icon-sm"></svg>
+            }
+            <svg vaultIcon="external-link" class="nz-icon-sm"></svg>
+          </a>
+          <button
+            class="nz-button nz-button-secondary nz-icon-button link-more"
+            type="button"
+            [attr.aria-label]="'Options de ' + item.title"
+            (click)="view.set({ kind: 'link', id: item.id })"
+          >
+            <svg vaultIcon="ellipsis"></svg>
+          </button>
+        </li>
+      }
+      @for (id of shown().hidden; track id) {
+        <li class="nz-row-actions">
+          <button
+            class="nz-button nz-list-row nz-list-row-detail"
+            type="button"
+            (click)="view.set({ kind: 'reveal' })"
+          >
+            <span class="nz-icon-badge" aria-hidden="true"><svg vaultIcon="lock"></svg></span>
+            <span class="nz-row-copy">
+              <strong>Lien protégé</strong>
+              <small>Touche pour déverrouiller</small>
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+  @if (searchIsPartial()) {
+    <p class="hint link-search-note">
+      Les éléments protégés ne sont pas cherchés.
+      <button class="nz-link-button" type="button" (click)="view.set({ kind: 'reveal' })">
+        Les déverrouiller
+      </button>
+    </p>
+  }
+}
+
+@switch (view()?.kind) {
+  @case ('link') {
+    @if (selectedLink(); as link) {
+      <vault-link-sheet
+        [link]="link"
+        (closed)="view.set(null)"
+        (edited)="view.set({ kind: 'link-form', id: link.id })"
+        (removed)="removeLink(link)"
+      />
+    }
+  }
+  @case ('link-form') {
+    <vault-link-form [link]="selectedLink()" [folderId]="folderId()" (closed)="view.set(null)" />
+  }
+  @case ('folder-form') {
+    <vault-folder-form
+      [folder]="selectedFolder()"
+      [folderId]="folderId()"
+      (closed)="view.set(null)"
+      (removed)="removeFolder(selectedFolder()!)"
+    />
+  }
+  @case ('import') {
+    <vault-bookmark-dialog [folderId]="folderId()" (closed)="view.set(null)" />
+  }
+  @case ('reveal') {
+    <vault-reveal-dialog (closed)="view.set(null)" (revealed)="finishReveal()" />
+  }
+}

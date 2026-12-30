@@ -38,8 +38,10 @@ export async function reconcile(
 
   let remote: OpenedVault;
   // La clé protégée n'est vérifiée qu'avec le mot de passe : garder celle de l'appareil, qui s'ouvre.
-  if (sameKey) remote = await reopenVault(local.key, { ...local.envelope, content: envelope.content });
-  else if (password === undefined) throw new VaultError('other-password');
+  if (sameKey) {
+    const { version, content } = envelope;
+    remote = await reopenVault(local.key, { ...local.envelope, version, content });
+  } else if (password === undefined) throw new VaultError('other-password');
   else remote = await openVault(password, envelope, deriveKey);
 
   const content = mergeContents(local.content, remote.content);

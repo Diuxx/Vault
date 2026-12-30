@@ -1,7 +1,7 @@
 # Architecture summary
 
 - Angular 22 standalone, zoneless application. `src/app/app.routes.ts` opens on
-  `/verrou` (full-screen workspace layout). `/coffre`, `/generateur`, `/sauvegarde` and
+  `/verrou` (full-screen workspace layout). `/coffre`, `/warez`, `/generateur`, `/sauvegarde` and
   `/reglages` are lazy children of `layout/shell.ts` (app shell layout).
 - `core/vault-session.ts` holds the opened vault in a signal, in memory only. Route guards in
   `core/session.guards.ts` require it for every screen except the lock. A reload locks.
@@ -13,6 +13,14 @@
 - `VaultSession.update` applies a pure change from `domain/vault-content.ts` to the latest stored
   file, so tabs do not lose each other's entries. Writes are queued. Entries are dated, replaced
   passwords go to the entry history, and deletions leave a dated mark for the future merge.
+- `domain/links.ts` stores links and folders next to the entries, with the same dates and deletion marks.
+  `LinkTree` derives the hierarchy. An item whose folder was deleted on another device, or a folder caught
+  in a loop after a merge, returns to the root and counts as protected.
+- `features/links/link-guard.ts` belongs to the page, so leaving it hides everything. It checks the master
+  password against the open file and reveals all protected items for one minute without activity.
+- The envelope is version 2 as soon as the content has links or folders, and version 1 otherwise, so that
+  older clients refuse the file instead of dropping them.
+- `domain/bookmark-import.ts` reads the Netscape bookmark format without a DOM.
 - `core/secret-clipboard.ts` copies from memory and clears the clipboard after a delay. Browsers
   refuse this while another window is active, so it then waits for Vault to regain focus.
 - `core/vault-lock.ts` locks after inactivity. It compares clock times because timers stop in sleep.

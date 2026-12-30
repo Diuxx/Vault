@@ -16,7 +16,8 @@ export interface EncryptedBlock {
  */
 export interface VaultEnvelope {
   readonly format: 'vault';
-  readonly version: 1;
+  /** 2 si le contenu a des liens : une version de Vault qui les ignore refuse alors le fichier. */
+  readonly version: 1 | 2;
   readonly kdf: KeyDerivationParameters & { readonly name: 'argon2id'; readonly salt: string };
   readonly key: EncryptedBlock;
   readonly content: EncryptedBlock;
@@ -35,12 +36,12 @@ export function markOf(envelope: VaultEnvelope): FileMark {
 /** Vérifie un fichier lu avant toute opération. Il peut avoir été abîmé ou modifié. */
 export function parseEnvelope(value: unknown): VaultEnvelope {
   if (!isRecord(value) || value['format'] !== 'vault') throw new VaultError('damaged');
-  if (typeof value['version'] === 'number' && value['version'] > 1) throw new VaultError('unsupported');
-  const { kdf, key, content } = value;
-  if (value['version'] !== 1 || !isKdf(kdf) || !isBlock(key) || !isBlock(content)) {
+  if (typeof value['version'] === 'number' && value['version'] > 2) throw new VaultError('unsupported');
+  const { version, kdf, key, content } = value;
+  if ((version !== 1 && version !== 2) || !isKdf(kdf) || !isBlock(key) || !isBlock(content)) {
     throw new VaultError('damaged');
   }
-  return { format: 'vault', version: 1, kdf, key, content };
+  return { format: 'vault', version, kdf, key, content };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

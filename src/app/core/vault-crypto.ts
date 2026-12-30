@@ -31,7 +31,7 @@ export async function createVault(
   const key = await importKey(vaultKey);
   const envelope: VaultEnvelope = {
     format: 'vault',
-    version: 1,
+    version: versionFor(content),
     kdf: { name: 'argon2id', ...defaultParameters, salt: toBase64(salt) },
     key: wrappedKey,
     content: await encryptContent(key, content),
@@ -62,7 +62,13 @@ export async function reopenVault(key: CryptoKey, file: unknown): Promise<Opened
 /** Rechiffre le contenu modifié, sans redemander le mot de passe maître. */
 export async function updateVault(vault: OpenedVault, content: VaultContent): Promise<OpenedVault> {
   const encrypted = await encryptContent(vault.key, content);
-  return { envelope: { ...vault.envelope, content: encrypted }, key: vault.key, content };
+  const envelope = { ...vault.envelope, version: versionFor(content), content: encrypted };
+  return { envelope, key: vault.key, content };
+}
+
+/** Sans lien, le fichier reste lisible par les versions de Vault d'avant le menu Warez. */
+function versionFor(content: VaultContent): VaultEnvelope['version'] {
+  return content.links.length || content.folders.length ? 2 : 1;
 }
 
 async function decryptContent(key: CryptoKey, envelope: VaultEnvelope) {
