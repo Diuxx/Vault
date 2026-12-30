@@ -50,7 +50,7 @@
 - `index.html` loads the copied design-system files. `src/nicolabz.d.ts` types the two
   global scripts, and `shared/theme-toggle.ts` and `layout/header.ts` connect them.
 - `ops/deploy.sh` publishes each build as a separate release behind a `current` link; `ops/check.sh`
-  verifies a deployed site. `ops/nginx/headers.conf` holds the only copy of the security headers.
+  verifies a deployed site, and `ops/clean.sh` removes only what the deployment installed. `ops/nginx/headers.conf` holds the only copy of the security headers.
 - `scripts/preview.js` serves the production build with that Content Security Policy, plus local Identity.
   Vitest covers the routes, encryption, session and domain rules; Playwright checks every
   screen and the vault life cycle on that server, and that copying never puts a password in the page.

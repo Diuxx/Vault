@@ -141,6 +141,7 @@ bash ops/check.sh
 | `bash ops/deploy.sh --nginx` | Also reinstall the security headers after a change in `ops/nginx/` |
 | `bash ops/deploy.sh --rollback` | Return to the previous release |
 | `bash ops/check.sh` | Check pages, headers, HTTPS and the Identity declaration, without changing anything |
+| `bash ops/clean.sh` | Remove Vault from the server after a confirmation; `--dry-run` only shows the plan |
 
 Pass `--domain=` to `deploy.sh`, or an address to `check.sh`, for another domain. Releases are in
 `/var/www/vault/releases`; the last five are kept. A failed build or test leaves the site unchanged, and an
@@ -148,6 +149,31 @@ Nginx configuration that fails its test is restored. Once Certbot has added HTTP
 `/etc/nginx/sites-available/vault` and replaces only `/etc/nginx/snippets/vault-headers.conf`.
 
 A rollback changes only the application. Vaults stay on the devices and in Google Drive.
+
+### Remove or change the domain
+
+`ops/clean.sh` removes the Nginx site, its headers file, `/var/www/vault` and the certificate named in the site
+configuration. It keeps a certificate that covers other names or that another site uses. It refuses to touch a
+configuration that does not serve `/var/www/vault`, and restores the site if Nginx rejects the result. Other sites,
+Nicolabz Identity, the clone and the vaults are left alone.
+
+Running `deploy.sh` with another `--domain=` is not enough once HTTPS is set up, because it keeps the existing Nginx site.
+To change the domain:
+
+1. On every device, synchronize or export the vault: the new address starts with empty storage.
+2. Point the DNS record of the new domain to the server, and add its origin to `vault` in Nicolabz Identity.
+3. On the server:
+
+   ```bash
+   bash ops/clean.sh
+   bash ops/deploy.sh --ssl --domain=new.example.org --email=you@example.org
+   bash ops/check.sh https://new.example.org
+   ```
+
+4. On every device, open the new address and get the vault back from Google Drive or from the export.
+
+The site is offline between the two commands. Later updates need no `--domain=`. Let's Encrypt limits how many
+certificates one domain can get per week, so avoid repeating this for the same domain.
 
 ## Update the design system
 
