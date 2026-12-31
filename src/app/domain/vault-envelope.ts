@@ -16,10 +16,15 @@ export interface EncryptedBlock {
  */
 export interface VaultEnvelope {
   readonly format: 'vault';
-  /** 2 si le contenu a des liens : une version de Vault qui les ignore refuse alors le fichier. */
-  readonly version: 1 | 2;
+  /**
+   * 2 si le contenu a des liens, 3 s'il a une clé de secours : une version de Vault qui les ignore
+   * refuse alors le fichier au lieu de les perdre.
+   */
+  readonly version: 1 | 2 | 3;
   readonly kdf: KeyDerivationParameters & { readonly name: 'argon2id'; readonly salt: string };
   readonly key: EncryptedBlock;
+  /** Même clé que `key`, mais ouverte par la clé de secours. */
+  readonly recovery?: EncryptedBlock;
   readonly content: EncryptedBlock;
 }
 
@@ -36,12 +41,19 @@ export function markOf(envelope: VaultEnvelope): FileMark {
 /** Vérifie un fichier lu avant toute opération. Il peut avoir été abîmé ou modifié. */
 export function parseEnvelope(value: unknown): VaultEnvelope {
   if (!isRecord(value) || value['format'] !== 'vault') throw new VaultError('damaged');
-  if (typeof value['version'] === 'number' && value['version'] > 2) throw new VaultError('unsupported');
-  const { version, kdf, key, content } = value;
-  if ((version !== 1 && version !== 2) || !isKdf(kdf) || !isBlock(key) || !isBlock(content)) {
+  if (typeof value['version'] === 'number' && value['version'] > 3) throw new VaultError('unsupported');
+  const { version, kdf, key, recovery, content } = value;
+  if (
+    (version !== 1 && version !== 2 && version !== 3) ||
+    !isKdf(kdf) ||
+    !isEncryptedBlock(key) ||
+    !isEncryptedBlock(content)
+  ) {
     throw new VaultError('damaged');
   }
-  return { format: 'vault', version, kdf, key, content };
+  const envelope = { format: 'vault', version, kdf, key, content } as const;
+  // Une clé de secours abîmée n'empêche pas d'ouvrir le coffre, qui en garde une copie intacte.
+  return isEncryptedBlock(recovery) ? { ...envelope, recovery } : envelope;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -52,7 +64,7 @@ function isBase64(value: unknown): value is string {
   return typeof value === 'string' && value.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(value);
 }
 
-function isBlock(value: unknown): value is EncryptedBlock {
+export function isEncryptedBlock(value: unknown): value is EncryptedBlock {
   return isRecord(value) && isBase64(value['iv']) && isBase64(value['data']);
 }
 

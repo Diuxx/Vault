@@ -1,0 +1,18 @@
+{
+  "format": "vault",
+  "version": 1,
+  "kdf": {
+    "name": "argon2id",
+    "memoryKiB": 65536,
+    "iterations": 3,
+    "salt": "Efoz9zhaFMa5TQjGWcVlcg=="
+  },
+  "key": {
+    "iv": "bNBGaHHpqoPwdSPc",
+    "data": "7k0z9S3Q15AcjAOwxOUWzwSWVVPT+4wsYiMIx0NUeOJBlCwRRe8S+4B0g9bUVbLK"
+  },
+  "content": {
+    "iv": "ux7ljFcGBtERVV7v",
+    "data": "pWbWCTdNwbvk6fGtItxGVsIKY01Ai4qcuAK3Y1N355r7q54HqEA3Ij6aet7k1orM9AxQOmE3FrOMw+K6ofysShhGaw/I3ucfY16j/cQNwEWjRCu0mZHqgX+eW9wUecUwm2jta/HO1fe5IKpGh2MuAybSsvs/l4AhNxHaeLgyB3eAOcx/TCvKUKnXjsKcpNdHGVZHbBEM6GKNKWch/gHOqivtS2qcwifBrfKjeaP7IR1ePFVR2xnSlRdjHvaiKlbT7DOAwBsfe7CQrT7C5d1MDEVxpqGZhoqfoMOw3ojgUg35MZjbsMEPONrpBe0rsMtiZzd2Mri1RFb7QYTkhhc="
+  }
+}

@@ -1,10 +1,18 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { markRecoveryNoted } from '../domain/recovery-key';
 import { saveLink } from '../domain/links';
 import { emptyContent, saveEntry, VaultContent } from '../domain/vault-content';
 import { markOf } from '../domain/vault-envelope';
 import { DeriveKey } from './argon2';
 import { reconcile } from './reconcile';
-import { createVault, OpenedVault, openVault, updateVault } from './vault-crypto';
+import {
+  createVault,
+  ensureRecovery,
+  OpenedVault,
+  openVault,
+  openWithRecoveryKey,
+  updateVault,
+} from './vault-crypto';
 
 // Argon2id a ses propres tests : ici, une dérivation instantanée suffit.
 const derive: DeriveKey = async (text, salt) =>
@@ -58,7 +66,7 @@ describe('reconcile', () => {
     const { vault, push } = await run(base, remote);
     expect(push).toBe(false);
     expect(vault.envelope).toEqual(remote.envelope);
-    expect(vault.envelope.version).toBe(2);
+    expect(vault.envelope.version).toBe(3);
   });
 
   it('réunit deux changements', async () => {
@@ -116,10 +124,57 @@ describe('reconcile', () => {
     expect(ids(await openVault('nouveau', vault.envelope, derive))).toEqual(['a', 'b']);
   });
 
+  it('envoie un mot de passe remplacé après un oubli, même si Drive a changé entre-temps', async () => {
+    const local = await rekey(await edit(base, 'a'), 'nouveau');
+    const { vault, push } = await run(local, await edit(base, 'b'));
+    expect(push).toBe(true);
+    expect(ids(await openVault('nouveau', vault.envelope, derive))).toEqual(['a', 'b']);
+  });
+
+  it('retient d’un côté ou de l’autre que la clé de secours est notée', async () => {
+    const noted = await updateVault(base, markRecoveryNoted(base.content, '2026-12-31T10:00:00.000Z'));
+    for (const [local, remote] of [
+      [noted, await edit(base, 'a')],
+      [await edit(base, 'a'), noted],
+      [noted, await rekey(base, 'nouveau')],
+    ]) {
+      const { vault } = await run(local, remote, 'nouveau');
+      expect(vault.content.recovery!.notedAt).toBe('2026-12-31T10:00:00.000Z');
+    }
+  });
+
+  it('se met d’accord sur la clé de secours créée par deux appareils', async () => {
+    const old = await updateVault(base, { ...base.content, recovery: null });
+    const [a, b] = [
+      await ensureRecovery('ancien', old, derive),
+      await ensureRecovery('ancien', old, derive),
+    ];
+    expect(a.envelope.recovery).not.toEqual(b.envelope.recovery);
+    const [first, second] = [await run(a, b), await run(b, a)];
+    expect(first.vault.envelope.recovery).toEqual(second.vault.envelope.recovery);
+    for (const { vault } of [first, second]) {
+      await openWithRecoveryKey(a.content.recovery!.key, vault.envelope, derive);
+      await openWithRecoveryKey(b.content.recovery!.key, vault.envelope, derive);
+    }
+  });
+
+  it('répare dans Drive une clé de secours abîmée', async () => {
+    for (const remote of [base, await edit(base, 'a')]) {
+      const file = { ...remote.envelope, recovery: { iv: 'AAAA', data: 'AAAA' } };
+      const { vault, push } = await reconcile(base, file, null, derive);
+      expect(push).toBe(true);
+      await openWithRecoveryKey(base.content.recovery!.key, vault.envelope, derive);
+    }
+  });
+
   it('réunit deux coffres créés séparément, avec le mot de passe de Drive', async () => {
     const local = await createVault('local', add(emptyContent, 'a'), derive);
     const remote = await createVault('drive', add(emptyContent, 'b'), derive);
     const result = await reconcile(local, remote.envelope, null, derive, 'drive');
     expect(ids(await openVault('drive', result.vault.envelope, derive))).toEqual(['a', 'b']);
+    // Seule la clé de secours du coffre gardé ouvre le résultat.
+    const { key } = remote.content.recovery!;
+    expect(result.vault.content.recovery!.key).toBe(key);
+    expect(ids(await openWithRecoveryKey(key, result.vault.envelope, derive))).toEqual(['a', 'b']);
   });
 });

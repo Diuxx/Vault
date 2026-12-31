@@ -11,10 +11,11 @@ import { Icon } from '../../shared/icon';
 import { toneClass } from './category-tone';
 import { EntryForm } from './entry-form';
 import { EntrySheet } from './entry-sheet';
+import { RecoveryDialog } from './recovery-dialog';
 
 @Component({
   selector: 'vault-vault-page',
-  imports: [RouterLink, Icon, CopyButton, EntrySheet, EntryForm],
+  imports: [RouterLink, Icon, CopyButton, EntrySheet, EntryForm, RecoveryDialog],
   templateUrl: './vault-page.component.html',
 })
 export class VaultPage {
@@ -24,6 +25,7 @@ export class VaultPage {
   protected readonly toneClass = toneClass;
 
   protected readonly entries = computed(() => this.session.content().entries);
+  protected readonly recovery = computed(() => this.session.content().recovery);
   protected readonly query = signal('');
   protected readonly chosenFilter = signal<EntryFilter>('Tout');
   protected readonly filters = computed(() => availableFilters(this.entries()));
@@ -38,7 +40,7 @@ export class VaultPage {
   });
 
   /** Fenêtre ouverte. Un formulaire sans `id` crée une entrée. */
-  protected readonly view = signal<{ kind: 'sheet' | 'form'; id?: string } | null>(null);
+  protected readonly view = signal<{ kind: 'sheet' | 'form' | 'recovery'; id?: string } | null>(null);
   protected readonly selected = computed(() =>
     this.entries().find((entry) => entry.id === this.view()?.id),
   );

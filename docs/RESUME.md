@@ -18,8 +18,13 @@
   in a loop after a merge, returns to the root and counts as protected.
 - `features/links/link-guard.ts` belongs to the page, so leaving it hides everything. It checks the master
   password against the open file and reveals all protected items for one minute without activity.
-- The envelope is version 2 as soon as the content has links or folders, and version 1 otherwise, so that
-  older clients refuse the file instead of dropping them.
+- The envelope is version 3 once the vault has a recovery key, so that older clients refuse the file instead
+  of dropping what they do not know. Older files are version 2 with links or folders, and 1 otherwise.
+- The recovery key wraps the same vault key as the master password. `content.recovery` holds the key and the
+  wrapped block, and is authoritative; `envelope.recovery` is a copy readable while locked. The first key is
+  computed from the vault key, so that devices offline at the same time create the same one, then it
+  is kept when the vault key changes. `VaultSession.recover` replaces the forgotten password. If Drive changed
+  meanwhile, `reconcile` opens its file with the recovery key instead of the forgotten password.
 - `domain/bookmark-import.ts` reads the Netscape bookmark format without a DOM.
 - `core/secret-clipboard.ts` copies from memory and clears the clipboard after a delay. Browsers
   refuse this while another window is active, so it then waits for Vault to regain focus.

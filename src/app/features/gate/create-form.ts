@@ -35,7 +35,7 @@ import { describeError } from '../../domain/vault-error';
       />
       <label class="nz-choice">
         <input type="checkbox" required formControlName="understood" />
-        <span>J’ai compris : si je l’oublie, personne ne pourra rouvrir le coffre.</span>
+        <span>J’ai compris : si je l’oublie, seule ma clé de secours pourra rouvrir le coffre.</span>
       </label>
       <div id="create-error" class="nz-alert nz-alert-error" role="alert">{{ error() }}</div>
       <button class="nz-button nz-button-primary nz-control-lg" [disabled]="busy()">

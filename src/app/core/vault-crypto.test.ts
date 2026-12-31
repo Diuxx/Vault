@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { VaultEnvelope } from '../domain/vault-envelope';
 import { emptyContent, saveEntry } from '../domain/vault-content';
 import { deriveWithArgon2 } from './argon2';
-import { createVault, openVault, updateVault } from './vault-crypto';
+import oldFile from '../../../e2e/fixtures/vault-without-recovery.json';
+import {
+  createVault,
+  ensureRecovery,
+  openVault,
+  openWithRecoveryKey,
+  updateVault,
+} from './vault-crypto';
 
 function contentWith(title: string) {
   const draft = {
@@ -31,7 +38,7 @@ function damage(text: string) {
 
 describe('coffre chiffré', () => {
   it('rend le contenu avec le bon mot de passe, après un passage en JSON', async () => {
-    expect((await open(JSON.parse(JSON.stringify(file)))).content).toEqual(content);
+    expect((await open(JSON.parse(JSON.stringify(file)))).content).toEqual(vault.content);
   });
 
   it('refuse un mauvais mot de passe', async () => {
@@ -40,7 +47,9 @@ describe('coffre chiffré', () => {
 
   it('accepte les deux codages d’une même lettre accentuée', async () => {
     const accented = await createVault('forêt-fictive-é'.normalize('NFC'), content, deriveWithArgon2);
-    expect((await open(accented.envelope, 'forêt-fictive-é'.normalize('NFD'))).content).toEqual(content);
+    expect((await open(accented.envelope, 'forêt-fictive-é'.normalize('NFD'))).content).toEqual(
+      accented.content,
+    );
   });
 
   it('refuse un contenu modifié', async () => {
@@ -78,6 +87,41 @@ describe('coffre chiffré', () => {
     expect(new Set([file, first.envelope, second.envelope].map((e) => e.content.iv)).size).toBe(3);
     expect(first.envelope.content.data).not.toBe(second.envelope.content.data);
     expect((await open(second.envelope)).content).toEqual(next);
+  });
+
+  it('s’ouvre avec sa clé de secours, même mal recopiée', async () => {
+    const { key } = vault.content.recovery!;
+    expect(key).toMatch(/^[0-9A-HJKMNP-TV-Z]{28}$/);
+    const written = ` ${key.toLowerCase().replace(/0/g, 'o').replace(/1/g, 'l')} `;
+    const opened = await openWithRecoveryKey(written, file, deriveWithArgon2);
+    expect(opened.content).toEqual(vault.content);
+    const wrong = (key[0] === 'A' ? 'B' : 'A') + key.slice(1);
+    for (const attempt of ['', wrong, password]) {
+      await expect(openWithRecoveryKey(attempt, file, deriveWithArgon2)).rejects.toMatchObject({
+        code: 'wrong-recovery-key',
+      });
+    }
+  });
+
+  it('ouvre un coffre créé avant la clé de secours, puis lui en donne une', async () => {
+    const old = await open(oldFile);
+    expect(old.content.entries[0].title).toBe('Banque fictive');
+    expect(old.content.recovery).toBeNull();
+    await expect(openWithRecoveryKey('A', oldFile, deriveWithArgon2)).rejects.toMatchObject({
+      code: 'no-recovery-key',
+    });
+
+    const [first, second] = [
+      await ensureRecovery(password, old, deriveWithArgon2),
+      await ensureRecovery(password, old, deriveWithArgon2),
+    ];
+    const { key } = first.content.recovery!;
+    // Deux appareils hors ligne doivent donner la même clé.
+    expect(second.content.recovery!.key).toBe(key);
+    expect(first.envelope.version).toBe(3);
+    const opened = await openWithRecoveryKey(key, first.envelope, deriveWithArgon2);
+    expect(opened.content.entries).toEqual(old.content.entries);
+    expect((await open(first.envelope)).content).toEqual(first.content);
   });
 
   it('garde une clé impossible à extraire', () => {

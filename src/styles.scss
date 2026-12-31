@@ -302,6 +302,23 @@
   }
 }
 
+// Clé de secours.
+.recovery-reminder {
+  margin-bottom: 8px;
+}
+
+.recovery-entry {
+  margin-bottom: 16px;
+
+  .nz-list-row {
+    width: 100%;
+  }
+}
+
+.recovery-noted {
+  margin: 14px 0;
+}
+
 // Menu Warez.
 .link-path {
   display: flex;

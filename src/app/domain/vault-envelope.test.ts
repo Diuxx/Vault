@@ -11,9 +11,14 @@ describe('parseEnvelope', () => {
   });
 
   it('signale un format plus récent', () => {
-    expect(() => parseEnvelope({ ...file, version: 3 })).toThrow(
+    expect(() => parseEnvelope({ ...file, version: 4 })).toThrow(
       expect.objectContaining({ code: 'unsupported' }),
     );
+  });
+
+  it('ignore une clé de secours abîmée, sans refuser le fichier', () => {
+    expect(parseEnvelope({ ...file, version: 3, recovery: block }).recovery).toEqual(block);
+    expect(parseEnvelope({ ...file, version: 3, recovery: 'x' })).toEqual({ ...file, version: 3 });
   });
 
   it.each([

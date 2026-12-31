@@ -23,11 +23,29 @@ The browser tests need Chromium: run `npx playwright install chromium` once, or 
 The first screen creates a vault with a master password of at least 12 characters. The encrypted
 file stays in this browser's IndexedDB, separately for each address and port.
 
-There is no way to recover a forgotten master password. To start again with an empty vault, clear
-the site data in the browser settings; this permanently deletes the local vault.
+Without the master password or the [recovery key](#recovery-key), nobody can open the vault. To start again
+with an empty vault, clear the site data in the browser settings; this permanently deletes the local vault.
 
 The browser must provide a secure context: use HTTPS or `localhost`. A plain HTTP address on the
 local network does not work.
+
+## Recovery key
+
+Every vault has a recovery key of 28 characters, shown as a permanent **Clé de secours** entry above the
+others. It cannot be edited or deleted. Vault asks for the master password before showing it, and reminds
+you to write it down until **Je l'ai notée** is checked. Keep it on paper: inside the vault only, it is
+useless once the master password is forgotten.
+
+On the lock screen, or when restoring an export on a blank browser, **Mot de passe oublié ?** opens the
+vault with this key and sets a new master password. Dashes, spaces and lowercase letters are accepted.
+
+- The key stays the same when the master password changes. It cannot be replaced yet: whoever has both the
+  key and the encrypted file can open the vault.
+- A vault created before this feature gets its key the next time it is opened with the master password.
+  An older export has none and still needs its master password.
+- When two separate vaults are merged, the key of the Drive vault remains, like its master password. A
+  notice says so.
+- An older Vault version refuses a file that has a recovery key and asks for a reload.
 
 ## Entries and clipboard
 

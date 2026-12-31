@@ -1,6 +1,15 @@
 import { Browser, expect, Page, test } from '@playwright/test';
 import { FakeIdentity } from './identity';
-import { addEntry, createVault, fillNewVault, masterPassword, row, unlock } from './vault';
+import {
+  addEntry,
+  createVault,
+  fillNewVault,
+  masterPassword,
+  recover,
+  revealKey,
+  row,
+  unlock,
+} from './vault';
 
 let identity: FakeIdentity;
 test.beforeEach(() => {
@@ -76,7 +85,7 @@ test('retrouve un lien protégé sur un deuxième appareil', async ({ browser })
   const writes = identity.writes;
   await first.page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect.poll(() => identity.writes).toBeGreaterThan(writes);
-  expect(identity.document.data.version).toBe(2);
+  expect(identity.document.data.version).toBe(3);
   expect(JSON.stringify(identity.document.data)).not.toContain('discret');
 
   const second = await secondDevice(browser);
@@ -186,7 +195,9 @@ test('réunit un coffre local et un coffre déjà présent dans Drive', async ({
   await expect(page.getByRole('alert')).toHaveText('Mot de passe maître incorrect.');
   await field.fill(masterPassword);
   await page.getByRole('button', { name: 'Réunir les coffres' }).click();
-  await expect(page.getByText('Ton mot de passe maître est maintenant celui du coffre')).toBeVisible();
+  await expect(
+    page.getByText('Ton mot de passe maître et ta clé de secours sont maintenant ceux du coffre'),
+  ).toBeVisible();
   await expect(page.getByRole('main').getByText(/^Synchronisé le/)).toBeVisible();
   await page.getByRole('navigation').getByRole('link', { name: 'Coffre' }).click();
   await expect(page.getByRole('listitem')).toHaveCount(2);
@@ -212,6 +223,26 @@ test('suit un mot de passe maître changé sur un autre appareil', async ({ brow
   await unlock(second.page, 'sapin-fictif-1234');
   await expect(second.page).toHaveURL('/coffre');
   await synced(second.page);
+});
+
+test('envoie à Drive le mot de passe choisi après un oubli', async ({ browser }) => {
+  const { page } = await firstDevice(browser);
+  await addEntry(page, 'Banque Horizon', 'secret-fictif');
+  const key = await revealKey(page);
+  const second = await secondDevice(browser);
+  await page.reload();
+  // Drive reçoit une entrée pendant que le mot de passe est oublié ici.
+  const writes = identity.writes;
+  await addEntry(second.page, 'Forum vélo', 'secret-fictif');
+  await expect.poll(() => identity.writes).toBeGreaterThan(writes);
+  await second.page.getByRole('button', { name: 'Verrouiller le coffre' }).click();
+
+  await recover(page, key, 'sapin-fictif-1234');
+  await expect(row(page, 'Forum vélo')).toBeVisible();
+  await synced(page);
+  await unlock(second.page, 'sapin-fictif-1234');
+  await expect(row(second.page, 'Banque Horizon')).toBeVisible();
+  await expect(row(second.page, 'Forum vélo')).toBeVisible();
 });
 
 test('signale une session ou une autorisation expirée, puis reprend', async ({ browser }) => {

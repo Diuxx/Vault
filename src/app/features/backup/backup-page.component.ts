@@ -91,7 +91,7 @@ export class BackupPage {
       const adopted = this.session.envelope()?.key.iv !== previousKey;
       this.notifications.show(
         adopted
-          ? 'Coffres réunis. Ton mot de passe maître est maintenant celui du coffre de Drive.'
+          ? 'Coffres réunis. Ton mot de passe maître et ta clé de secours sont maintenant ceux du coffre de Drive.'
           : 'Coffres réunis. Ton mot de passe maître reste celui de cet appareil.',
         { variant: 'success', duration: 0 },
       );

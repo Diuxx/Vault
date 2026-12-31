@@ -1,5 +1,7 @@
 export type VaultErrorCode =
   | 'wrong-password'
+  | 'wrong-recovery-key'
+  | 'no-recovery-key'
   | 'damaged'
   | 'unsupported'
   | 'already-exists'
@@ -11,6 +13,9 @@ export type VaultErrorCode =
 const messages: Record<VaultErrorCode, string> = {
   // Une clé protégée abîmée donne la même erreur qu'un mauvais mot de passe : rien ne les distingue.
   'wrong-password': 'Mot de passe maître incorrect.',
+  'wrong-recovery-key': 'Clé de secours incorrecte. Vérifie chaque caractère.',
+  'no-recovery-key':
+    'Ce coffre n’a pas encore de clé de secours. Elle est créée quand on l’ouvre avec le mot de passe maître.',
   damaged: 'Le fichier du coffre est abîmé ou a été modifié. Il n’a pas été ouvert.',
   unsupported: 'Ce coffre vient d’une version plus récente de Vault. Recharge l’application.',
   'already-exists': 'Un coffre existe déjà sur cet appareil. Recharge la page pour l’ouvrir.',

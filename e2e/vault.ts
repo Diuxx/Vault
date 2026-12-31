@@ -34,3 +34,24 @@ export async function addEntry(page: Page, title: string, password: string, cate
 }
 
 export const row = (page: Page, title: string) => page.getByRole('listitem').filter({ hasText: title });
+
+export const recoveryCard = (page: Page) => page.getByRole('button', { name: 'Clé de secours' });
+
+export async function askForKey(page: Page, password: string) {
+  await recoveryCard(page).click();
+  await page.getByRole('dialog').getByLabel('Mot de passe maître').fill(password);
+  await page.getByRole('button', { name: 'Afficher la clé' }).click();
+}
+
+export async function revealKey(page: Page) {
+  await askForKey(page, masterPassword);
+  return page.getByRole('status', { name: 'Clé de secours' }).innerText();
+}
+
+export async function recover(page: Page, key: string, password: string) {
+  await page.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+  await page.getByLabel('Clé de secours').fill(key);
+  await page.getByLabel('Nouveau mot de passe maître').fill(password);
+  await page.getByLabel('Confirme-le').fill(password);
+  await page.getByRole('button', { name: 'Rouvrir le coffre' }).click();
+}

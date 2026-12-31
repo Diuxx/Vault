@@ -1,3 +1,5 @@
+import { EncryptedBlock, isEncryptedBlock } from './vault-envelope';
+
 export const categories = ['Perso', 'Maison', 'Argent', 'Loisirs', 'Travail'] as const;
 export type Category = (typeof categories)[number];
 
@@ -60,28 +62,47 @@ export interface LinkFolder extends FolderDraft {
   readonly updatedAt: string;
 }
 
+/** Clé qui rouvre le coffre quand le mot de passe maître est oublié. */
+export interface RecoveryKey {
+  /** Sans séparateurs. Elle ne s'affiche qu'après le mot de passe maître. */
+  readonly key: string;
+  /** Clé du coffre, chiffrée par `key`. Le fichier en porte une copie lisible sans l'ouvrir. */
+  readonly block: EncryptedBlock;
+  /** Date à laquelle la personne a dit l'avoir recopiée, ou null. */
+  readonly notedAt: string | null;
+}
+
 /** Ce que le coffre contient une fois déchiffré. Les identifiants sont uniques, toutes listes réunies. */
 export interface VaultContent {
   readonly entries: readonly VaultEntry[];
   readonly links: readonly VaultLink[];
   readonly folders: readonly LinkFolder[];
   readonly deletions: readonly Deletion[];
+  /** Null dans un coffre d'avant la clé de secours, jusqu'à sa prochaine ouverture. */
+  readonly recovery: RecoveryKey | null;
 }
 
-export const emptyContent: VaultContent = { entries: [], links: [], folders: [], deletions: [] };
+export const emptyContent: VaultContent = {
+  entries: [],
+  links: [],
+  folders: [],
+  deletions: [],
+  recovery: null,
+};
 
 /** Vérifie un contenu déchiffré. Renvoie null s'il est invalide. */
 export function parseContent(value: unknown): VaultContent | null {
   if (!isRecord(value)) return null;
   // Un coffre créé avant le menu Warez n'a ni liens ni dossiers, et les premiers aucune suppression.
-  const { entries, links = [], folders = [], deletions = [] } = value;
+  const { entries, links = [], folders = [], deletions = [], recovery = null } = value;
   if (!Array.isArray(entries) || !entries.every(isEntry)) return null;
   if (!Array.isArray(links) || !links.every(isLink)) return null;
   if (!Array.isArray(folders) || !folders.every(isFolder)) return null;
   if (!Array.isArray(deletions) || !deletions.every((item) => hasTexts(item, ['id', 'deletedAt']))) {
     return null;
   }
-  return { entries, links, folders, deletions };
+  if (recovery !== null && !isRecovery(recovery)) return null;
+  return { entries, links, folders, deletions, recovery };
 }
 
 /** Crée l'entrée `id`, ou la modifie si elle existe. L'ancien mot de passe passe dans l'historique. */
@@ -136,6 +157,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function hasTexts(value: unknown, names: readonly string[]) {
   return isRecord(value) && names.every((name) => typeof value[name] === 'string');
+}
+
+function isRecovery(value: unknown): value is RecoveryKey {
+  return (
+    isRecord(value) &&
+    typeof value['key'] === 'string' &&
+    isEncryptedBlock(value['block']) &&
+    (value['notedAt'] === null || typeof value['notedAt'] === 'string')
+  );
 }
 
 function isLink(value: unknown): value is VaultLink {

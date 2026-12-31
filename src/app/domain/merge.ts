@@ -1,5 +1,12 @@
 import { restoreLinks } from './links';
-import { Deletion, OldPassword, restoreEntry, VaultContent, VaultEntry } from './vault-content';
+import {
+  Deletion,
+  OldPassword,
+  RecoveryKey,
+  restoreEntry,
+  VaultContent,
+  VaultEntry,
+} from './vault-content';
 
 interface Dated {
   readonly id: string;
@@ -22,7 +29,20 @@ export function mergeContents(a: VaultContent, b: VaultContent): VaultContent {
     links: mergeItems([...a.links, ...b.links], deletions, newest),
     folders: mergeItems([...a.folders, ...b.folders], deletions, newest),
     deletions: [...deletions.values()],
+    recovery: mergeRecovery(a.recovery, b.recovery),
   };
+}
+
+/**
+ * Les appareils d'un même coffre ont la même clé de secours, mais l'ont chiffrée chacun de leur côté :
+ * garder un des deux blocs, le même partout. Une clé notée sur un appareil l'est pour tous.
+ */
+function mergeRecovery(a: RecoveryKey | null, b: RecoveryKey | null) {
+  if (!a || !b) return a ?? b;
+  const [winner, loser] = a.block.iv <= b.block.iv ? [a, b] : [b, a];
+  if (winner.key !== loser.key || !loser.notedAt) return winner;
+  const notedAt = winner.notedAt && winner.notedAt > loser.notedAt ? winner.notedAt : loser.notedAt;
+  return { ...winner, notedAt };
 }
 
 /** Réunit les éléments de même identifiant, puis départage chacun avec sa suppression éventuelle. */
@@ -60,8 +80,9 @@ export function restoreBackup(content: VaultContent, backup: VaultContent, now: 
     (result, entry) => restoreEntry(result, entry, now),
     restoreLinks(content, { links, folders }, now),
   );
-  // Les suppressions de la sauvegarde ne doivent rien retirer du coffre.
-  return mergeContents(restored, { ...backup, deletions: [] });
+  // Les suppressions de la sauvegarde ne doivent rien retirer du coffre, et sa clé de secours
+  // n'ouvre peut-être que l'ancien fichier.
+  return mergeContents(restored, { ...backup, deletions: [], recovery: null });
 }
 
 /** Compare deux contenus, sans tenir compte de l'ordre des éléments ni de celui des champs. */
@@ -102,6 +123,7 @@ function sortById(content: VaultContent): VaultContent {
     links: [...content.links].sort(byId),
     folders: [...content.folders].sort(byId),
     deletions: [...content.deletions].sort(byId),
+    recovery: content.recovery,
   };
 }
 

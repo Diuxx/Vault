@@ -10,11 +10,12 @@ import { FilePicker } from '../../shared/file-picker';
 import { ThemeToggle } from '../../shared/theme-toggle';
 import { UpdateBanner } from '../../shared/update-banner';
 import { CreateForm } from './create-form';
+import { RecoverForm } from './recover-form';
 import { UnlockForm } from './unlock-form';
 
 @Component({
   selector: 'vault-gate-page',
-  imports: [ThemeToggle, CreateForm, UnlockForm, FilePicker, UpdateBanner],
+  imports: [ThemeToggle, CreateForm, RecoverForm, UnlockForm, FilePicker, UpdateBanner],
   templateUrl: './gate-page.component.html',
 })
 export class GatePage {
@@ -27,6 +28,8 @@ export class GatePage {
   >('loading');
   protected readonly exportTypes = exportTypes;
   protected readonly backup = signal<VaultEnvelope | undefined>(undefined);
+  /** Vrai si la clé de secours remplace le mot de passe maître oublié. */
+  protected readonly recovering = signal(false);
   protected readonly keepCopy = signal(true);
   protected readonly error = signal('');
   protected readonly busy = signal(false);
@@ -47,6 +50,11 @@ export class GatePage {
     } catch (error) {
       this.error.set(describeError(error));
     }
+  }
+
+  protected cancelRestore() {
+    this.recovering.set(false);
+    this.state.set('welcome');
   }
 
   protected enter() {

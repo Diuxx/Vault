@@ -5,7 +5,15 @@ import { FileMark, VaultEnvelope } from '../domain/vault-envelope';
 import { VaultError } from '../domain/vault-error';
 import { DERIVE_KEY } from './key-derivation';
 import { reconcile, Reconciliation } from './reconcile';
-import { createVault, OpenedVault, openVault, reopenVault, updateVault } from './vault-crypto';
+import {
+  createVault,
+  ensureRecovery,
+  OpenedVault,
+  openVault,
+  openWithRecoveryKey,
+  reopenVault,
+  updateVault,
+} from './vault-crypto';
 import { VaultStorage } from './vault-storage';
 
 /** Ouvre et ferme le coffre. La clé et le contenu déchiffré ne sortent pas de la mémoire. */
@@ -33,7 +41,8 @@ export class VaultSession {
   }
 
   async unlock(password: string) {
-    this.opened.set(await openVault(password, await this.storage.read(), this.deriveKey));
+    const stored = await openVault(password, await this.storage.read(), this.deriveKey);
+    this.opened.set(await this.addMissingRecovery(password, stored));
   }
 
   lock() {
@@ -70,9 +79,25 @@ export class VaultSession {
    * Ne change rien si `password` n'ouvre pas `file`.
    */
   async unlockWith(password: string, file: unknown, stored: VaultEnvelope | null) {
-    const vault = await openVault(password, file, this.deriveKey);
+    const opened = await openVault(password, file, this.deriveKey);
+    const vault = await ensureRecovery(password, opened, this.deriveKey);
     await this.storage.replace(stored, vault.envelope);
     this.opened.set(vault);
+  }
+
+  /**
+   * Rouvre le coffre de l'appareil avec la clé de secours et remplace le mot de passe maître oublié.
+   * `file` est un export à ouvrir sur un appareil sans coffre. Ne change rien si la clé est incorrecte.
+   */
+  async recover(recoveryKey: string, password: string, file?: VaultEnvelope) {
+    const vault = await openWithRecoveryKey(
+      recoveryKey,
+      file ?? (await this.storage.read()),
+      this.deriveKey,
+    );
+    const changed = await createVault(password, vault.content, this.deriveKey);
+    await this.storage.replace(file ? null : vault.envelope, changed.envelope);
+    this.opened.set(changed);
   }
 
   /** Vérifie que la personne devant l'écran connaît le mot de passe maître. Échoue sinon. */
@@ -104,6 +129,19 @@ export class VaultSession {
       await this.storage.replace(latest.envelope, changed.envelope);
       return changed;
     });
+  }
+
+  /** Sans place ou face à un autre onglet, mieux vaut ouvrir sans clé de secours que ne pas ouvrir. */
+  private async addMissingRecovery(password: string, vault: OpenedVault) {
+    if (vault.content.recovery) return vault;
+    try {
+      const complete = await ensureRecovery(password, vault, this.deriveKey);
+      await this.storage.replace(vault.envelope, complete.envelope);
+      return complete;
+    } catch (error) {
+      console.warn('Clé de secours non créée :', error);
+      return vault;
+    }
   }
 
   /** Enchaîne les écritures : deux changements rapprochés partent chacun du résultat du précédent. */

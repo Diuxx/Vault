@@ -69,8 +69,18 @@
             </button>
           }
           @case ('restore') {
-            <vault-unlock-form [file]="backup()" (opened)="enter()" />
-            <button class="nz-button nz-button-ghost" type="button" (click)="state.set('welcome')">
+            @if (recovering()) {
+              <vault-recover-form [file]="backup()" (opened)="enter()" />
+              <button class="nz-button nz-button-ghost" type="button" (click)="recovering.set(false)">
+                Revenir au mot de passe
+              </button>
+            } @else {
+              <vault-unlock-form [file]="backup()" (opened)="enter()" />
+              <button class="nz-button nz-button-ghost" type="button" (click)="recovering.set(true)">
+                Mot de passe oublié ?
+              </button>
+            }
+            <button class="nz-button nz-button-ghost" type="button" (click)="cancelRestore()">
               Annuler
             </button>
           }
@@ -81,7 +91,17 @@
             <vault-create-form (opened)="enter()" />
           }
           @case ('locked') {
-            <vault-unlock-form (opened)="enter()" />
+            @if (recovering()) {
+              <vault-recover-form (opened)="enter()" />
+              <button class="nz-button nz-button-ghost" type="button" (click)="recovering.set(false)">
+                Revenir au mot de passe
+              </button>
+            } @else {
+              <vault-unlock-form (opened)="enter()" />
+              <button class="nz-button nz-button-ghost" type="button" (click)="recovering.set(true)">
+                Mot de passe oublié ?
+              </button>
+            }
           }
           @case ('failed') {
             <h1>Vault</h1>

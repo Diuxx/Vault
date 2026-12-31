@@ -15,6 +15,28 @@
   </div>
 </div>
 
+@if (recovery(); as recovery) {
+  @if (!recovery.notedAt) {
+    <div class="nz-alert nz-alert-warning recovery-reminder">
+      Tu n’as pas encore noté ta clé de secours. Sans elle, un mot de passe maître oublié rend le coffre
+      irrécupérable.
+    </div>
+  }
+  <div class="entry-list recovery-entry">
+    <button
+      class="nz-button nz-list-row nz-list-row-detail"
+      type="button"
+      (click)="view.set({ kind: 'recovery' })"
+    >
+      <span class="nz-icon-badge" aria-hidden="true"><svg vaultIcon="shield"></svg></span>
+      <span class="nz-row-copy">
+        <strong>Clé de secours</strong>
+        <small>{{ recovery.notedAt ? 'Notée hors de Vault' : 'Écris cette clé quelque part !' }}</small>
+      </span>
+    </button>
+  </div>
+}
+
 @if (entries().length) {
   <div class="entry-tools">
     <div class="nz-search-field">
@@ -103,6 +125,9 @@
         (removed)="remove(entry)"
       />
     }
+  }
+  @case ('recovery') {
+    <vault-recovery-dialog (closed)="view.set(null)" />
   }
   @case ('form') {
     <vault-entry-form [entry]="selected()" (closed)="view.set(null)" />
