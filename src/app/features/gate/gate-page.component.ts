@@ -24,7 +24,7 @@ export class GatePage {
   protected readonly sync = inject(VaultSync);
   /** « remote » : l'appareil ne garde pas de copie, le coffre est à récupérer dans Drive. */
   protected readonly state = signal<
-    'loading' | 'welcome' | 'remote' | 'missing' | 'locked' | 'restore' | 'failed'
+    'loading' | 'welcome' | 'remote' | 'missing' | 'locked' | 'replace' | 'restore' | 'failed'
   >('loading');
   protected readonly exportTypes = exportTypes;
   protected readonly backup = signal<VaultEnvelope | undefined>(undefined);
@@ -55,6 +55,22 @@ export class GatePage {
   protected cancelRestore() {
     this.recovering.set(false);
     this.state.set('welcome');
+  }
+
+  /** Un coffre relié sera aussi effacé de Drive : se connecter avant de remplir le formulaire. */
+  protected async startOver() {
+    this.error.set('');
+    this.busy.set(true);
+    try {
+      if (!this.sync.linked() || (await this.sync.link())) this.state.set('replace');
+      else if (this.sync.state() === 'other-account') {
+        this.error.set('Ce coffre est relié à un autre compte Google. Rien n’a été effacé.');
+      }
+    } catch (error) {
+      this.error.set(describeIdentityError(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected enter() {

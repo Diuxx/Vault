@@ -8,6 +8,7 @@ import {
   recover,
   revealKey,
   row,
+  startOver,
   unlock,
 } from './vault';
 
@@ -243,6 +244,61 @@ test('envoie à Drive le mot de passe choisi après un oubli', async ({ browser 
   await unlock(second.page, 'sapin-fictif-1234');
   await expect(row(second.page, 'Banque Horizon')).toBeVisible();
   await expect(row(second.page, 'Forum vélo')).toBeVisible();
+});
+
+test('efface aussi de Drive un coffre oublié', async ({ browser }) => {
+  const next = 'sapin-fictif-1234';
+  const { page, context } = await firstDevice(browser);
+  await addEntry(page, 'Banque Horizon', 'secret-fictif');
+  await synced(page);
+  const second = await secondDevice(browser);
+  // Drive a changé depuis la dernière synchronisation de l'appareil qui efface.
+  await page.getByRole('button', { name: 'Verrouiller le coffre' }).click();
+  const writes = identity.writes;
+  await addEntry(second.page, 'Forum vélo', 'secret-fictif');
+  await expect.poll(() => identity.writes).toBeGreaterThan(writes);
+  await synced(second.page);
+  const forgotten = identity.document.data;
+
+  // Hors ligne, rien n'est effacé.
+  await context.unroute('http://localhost:3000/**');
+  await context.route('http://localhost:3000/**', (route) => route.abort());
+  await page.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+  await page.getByRole('button', { name: 'Effacer ce coffre et recommencer' }).click();
+  await expect(page.getByText('La connexion à Nicolabz Identity a échoué.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Effacer et recommencer' })).toBeHidden();
+  await context.unroute('http://localhost:3000/**');
+  await identity.connect(context, true);
+
+  await page.reload();
+  await startOver(page, next);
+  await synced(page);
+  await expect(page.getByText('Banque Horizon')).toHaveCount(0);
+  expect(identity.document.data.key.iv).not.toBe(forgotten.key.iv);
+
+  // L'autre appareil ne ramène pas l'ancien coffre tout seul.
+  const after = identity.writes;
+  await addEntry(second.page, 'Boîte mail', 'secret-fictif');
+  await expect(second.page.getByRole('link', { name: 'Voir pourquoi' })).toBeVisible();
+  expect(identity.writes).toBe(after);
+
+  const third = await openDevice(browser);
+  await third.page.getByRole('button', { name: 'Se connecter avec Google' }).click();
+  await unlock(third.page, next);
+  await synced(third.page);
+  await expect(third.page.getByText('Forum vélo')).toHaveCount(0);
+});
+
+test('reconnecte le compte avant d’effacer un coffre relié', async ({ browser }) => {
+  const { page, session } = await firstDevice(browser);
+  session.signedIn = false;
+  await page.reload();
+  await page.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+  await page.getByRole('button', { name: 'Effacer ce coffre et recommencer' }).click();
+  await expect(page.getByRole('button', { name: 'Mot de passe oublié ?' })).toBeVisible();
+  await startOver(page, 'sapin-fictif-1234');
+  await synced(page);
+  expect(identity.writes).toBe(2);
 });
 
 test('signale une session ou une autorisation expirée, puis reprend', async ({ browser }) => {

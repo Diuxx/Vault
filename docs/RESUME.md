@@ -25,6 +25,8 @@
   computed from the vault key, so that devices offline at the same time create the same one, then it
   is kept when the vault key changes. `VaultSession.recover` replaces the forgotten password. If Drive changed
   meanwhile, `reconcile` opens its file with the recovery key instead of the forgotten password.
+- `VaultSync.startOver` replaces a vault nobody can open. It takes the current Drive file as `base`, so the
+  next synchronization overwrites it, and stops as usual if another device writes in between.
 - `domain/bookmark-import.ts` reads the Netscape bookmark format without a DOM.
 - `core/secret-clipboard.ts` copies from memory and clears the clipboard after a delay. Browsers
   refuse this while another window is active, so it then waits for Vault to regain focus.

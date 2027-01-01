@@ -96,12 +96,26 @@
               <button class="nz-button nz-button-ghost" type="button" (click)="recovering.set(false)">
                 Revenir au mot de passe
               </button>
+              <button
+                class="nz-button nz-button-ghost"
+                type="button"
+                [disabled]="busy()"
+                (click)="startOver()"
+              >
+                Effacer ce coffre et recommencer
+              </button>
             } @else {
               <vault-unlock-form (opened)="enter()" />
               <button class="nz-button nz-button-ghost" type="button" (click)="recovering.set(true)">
                 Mot de passe oublié ?
               </button>
             }
+          }
+          @case ('replace') {
+            <vault-create-form [replacing]="true" (opened)="enter()" />
+            <button class="nz-button nz-button-ghost" type="button" (click)="state.set('locked')">
+              Annuler
+            </button>
           }
           @case ('failed') {
             <h1>Vault</h1>

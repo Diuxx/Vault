@@ -209,6 +209,24 @@ export class VaultSync {
     }
   }
 
+  /**
+   * Remplace le coffre oublié par un coffre vide, sur l'appareil puis dans Drive s'il y est relié.
+   * Lit Drive d'abord : sans réponse, rien n'est effacé.
+   */
+  async startOver(password: string) {
+    await this.loaded;
+    await this.running;
+    const record = this.record();
+    if (!record) return this.session.startOver(password, async () => {});
+    const { user } = await this.api.session();
+    if (user?.id !== record.userId) throw new IdentityError('UNAUTHENTICATED');
+    const { data } = await this.api.read();
+    const base = data === null ? null : markOf(parseEnvelope(data));
+    // Prendre le fichier de Drive comme base autorise la synchronisation à le remplacer, sauf si un
+    // autre appareil écrit entre-temps. L'enregistrer avant le remplacement y enverrait l'ancien coffre.
+    await this.session.startOver(password, () => this.save({ ...record, base, syncedAt: null }));
+  }
+
   private async load() {
     try {
       this.localCopy.set(await this.storage.hasLocalCopy());
