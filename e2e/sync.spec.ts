@@ -6,6 +6,7 @@ import {
   fillNewVault,
   masterPassword,
   recover,
+  replaceKey,
   revealKey,
   row,
   startOver,
@@ -244,6 +245,44 @@ test('envoie à Drive le mot de passe choisi après un oubli', async ({ browser 
   await unlock(second.page, 'sapin-fictif-1234');
   await expect(row(second.page, 'Banque Horizon')).toBeVisible();
   await expect(row(second.page, 'Forum vélo')).toBeVisible();
+});
+
+test('remplace aussi la clé de secours dans Drive, sans perdre un autre appareil', async ({
+  browser,
+}) => {
+  const { page, context } = await firstDevice(browser);
+  await addEntry(page, 'Banque Horizon', 'secret-fictif');
+  await synced(page);
+  const second = await secondDevice(browser);
+  const old = await revealKey(page);
+
+  // Hors ligne, l'ancienne clé resterait bonne dans Drive : rien ne change.
+  await context.unroute('http://localhost:3000/**');
+  await context.route('http://localhost:3000/**', (route) => route.abort());
+  await replaceKey(page);
+  await expect(page.getByText('La clé n’a pas été remplacée')).toBeVisible();
+  await context.unroute('http://localhost:3000/**');
+  await identity.connect(context, true);
+
+  const before = identity.document.data;
+  await page.getByRole('dialog').getByLabel('Mot de passe maître').fill(masterPassword);
+  await page.getByRole('dialog').getByRole('button', { name: 'Remplacer la clé' }).click();
+  await expect(page.getByText('Clé remplacée. Jette l’ancienne')).toBeVisible();
+  const key = await page.getByRole('status', { name: 'Clé de secours' }).innerText();
+  expect(key).not.toBe(old);
+  expect(identity.document.data.key.iv).not.toBe(before.key.iv);
+  expect(identity.document.data.recovery.iv).not.toBe(before.recovery.iv);
+
+  // L'autre appareil garde son ajout, et prend la nouvelle clé après le même mot de passe maître.
+  await addEntry(second.page, 'Forum vélo', 'secret-fictif');
+  await second.page.getByRole('link', { name: 'Voir pourquoi' }).click();
+  await second.page.getByLabel('Mot de passe maître du coffre de Drive').fill(masterPassword);
+  await second.page.getByRole('button', { name: 'Réunir les coffres' }).click();
+  await expect(second.page.getByText(/^Synchronisé le/)).toBeVisible();
+  await second.page.getByRole('navigation').getByRole('link', { name: 'Coffre' }).click();
+  await expect(row(second.page, 'Banque Horizon')).toBeVisible();
+  await expect(row(second.page, 'Forum vélo')).toBeVisible();
+  expect(await revealKey(second.page)).toBe(key);
 });
 
 test('efface aussi de Drive un coffre oublié', async ({ browser }) => {

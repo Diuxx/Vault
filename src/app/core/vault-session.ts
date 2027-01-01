@@ -133,11 +133,23 @@ export class VaultSession {
 
   /** Change aussi la clé du coffre : une ancienne copie et son mot de passe n'ouvrent pas la suite. */
   changeMasterPassword(current: string, next: string) {
+    return this.replaceKeys(current, next, (content) => content);
+  }
+
+  /**
+   * Remplace une clé de secours compromise. La clé du coffre change aussi : celle qu'on aurait tirée d'une
+   * ancienne copie n'ouvre pas la suite.
+   */
+  replaceRecoveryKey(password: string) {
+    return this.replaceKeys(password, password, (content) => ({ ...content, recovery: null }));
+  }
+
+  private replaceKeys(current: string, next: string, prepare: (content: VaultContent) => VaultContent) {
     return this.write(async (vault) => {
       const latest = await this.readLatest(vault);
       // Le mot de passe actuel est exigé même coffre ouvert, sur un appareil laissé sans surveillance.
       const verified = await openVault(current, latest.envelope, this.deriveKey);
-      const changed = await createVault(next, verified.content, this.deriveKey);
+      const changed = await createVault(next, prepare(verified.content), this.deriveKey);
       await this.storage.replace(latest.envelope, changed.envelope);
       return changed;
     });

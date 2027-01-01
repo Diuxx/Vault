@@ -23,8 +23,9 @@
 - The recovery key wraps the same vault key as the master password. `content.recovery` holds the key and the
   wrapped block, and is authoritative; `envelope.recovery` is a copy readable while locked. The first key is
   computed from the vault key, so that devices offline at the same time create the same one, then it
-  is kept when the vault key changes. `VaultSession.recover` replaces the forgotten password. If Drive changed
-  meanwhile, `reconcile` opens its file with the recovery key instead of the forgotten password.
+  is kept when the vault key changes. `VaultSession.recover` replaces the forgotten password.
+  If Drive changed meanwhile, `reconcile` opens its file with the recovery key instead of that password.
+  `replaceRecoveryKey` also replaces the vault key, which an older copy may have exposed.
 - `VaultSync.startOver` replaces a vault nobody can open. It takes the current Drive file as `base`, so the
   next synchronization overwrites it, and stops as usual if another device writes in between.
 - `domain/bookmark-import.ts` reads the Netscape bookmark format without a DOM.

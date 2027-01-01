@@ -45,8 +45,14 @@ useless once the master password is forgotten.
 On the lock screen, or when restoring an export on a blank browser, **Mot de passe oublié ?** opens the
 vault with this key and sets a new master password. Dashes, spaces and lowercase letters are accepted.
 
-- The key stays the same when the master password changes. It cannot be replaced yet: whoever has both the
-  key and the encrypted file can open the vault.
+- The key stays the same when the master password changes. Whoever has both the key and the encrypted file
+  can open the vault.
+- If someone may have seen the key, show it, then choose **Remplacer la clé**. The old key no longer opens the
+  vault. A linked vault must be fully synchronized first; otherwise nothing changes. Other devices then ask
+  once for the master password in **Sauvegarde**, and their local copy still opens with the old key until then.
+- A replacement cannot protect earlier copies: exports already made, and the old versions that Google Drive
+  usually keeps for 30 days, still open with the old key. Delete old exports. If someone may have had the key
+  and such a file, also change the passwords it contains.
 - A vault created before this feature gets its key the next time it is opened with the master password.
   An older export has none and still needs its master password.
 - When two separate vaults are merged, the key of the Drive vault remains, like its master password. A
