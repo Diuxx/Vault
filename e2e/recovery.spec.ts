@@ -6,6 +6,7 @@ import {
   masterPassword,
   recover,
   recoveryCard as card,
+  replaceKey,
   revealKey,
   row,
   startOver,
@@ -54,6 +55,28 @@ test('rouvre le coffre après un oubli, avec un nouveau mot de passe', async ({ 
 
   await page.reload();
   await unlock(page, next);
+  await expect(row(page, 'Banque Horizon')).toBeVisible();
+});
+
+test('remplace une clé compromise', async ({ page }) => {
+  await page.goto('/');
+  await createVault(page);
+  await addEntry(page, 'Banque Horizon', 'secret-fictif');
+  const old = await revealKey(page);
+  await page.getByRole('checkbox', { name: 'Je l’ai notée' }).check();
+  await expect(page.getByText('Clé notée.')).toBeVisible();
+  await replaceKey(page);
+  await expect(page.getByText('Clé remplacée. Jette l’ancienne')).toBeVisible();
+  const key = await page.getByRole('status', { name: 'Clé de secours' }).innerText();
+  expect(key).not.toBe(old);
+  await page.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).click();
+  await expect(reminder(page)).toBeVisible();
+
+  await page.reload();
+  await recover(page, old, next);
+  await expect(page.getByRole('alert').first()).toContainText('Clé de secours incorrecte');
+  await page.getByLabel('Clé de secours').fill(key);
+  await page.getByRole('button', { name: 'Rouvrir le coffre' }).click();
   await expect(row(page, 'Banque Horizon')).toBeVisible();
 });
 

@@ -227,6 +227,20 @@ export class VaultSync {
     await this.session.startOver(password, () => this.save({ ...record, base, syncedAt: null }));
   }
 
+  /**
+   * Remplace la clé de secours. Renvoie false, sans rien changer, si Drive n'a pas confirmé la dernière
+   * version : un changement venu d'un autre appareil pourrait ensuite ramener l'ancienne clé.
+   */
+  async replaceRecoveryKey(password: string) {
+    await this.loaded;
+    if (this.linked()) {
+      await this.sync();
+      if (this.state() !== 'synced' || this.pending()) return false;
+    }
+    await this.session.replaceRecoveryKey(password);
+    return true;
+  }
+
   private async load() {
     try {
       this.localCopy.set(await this.storage.hasLocalCopy());

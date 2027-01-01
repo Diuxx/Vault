@@ -66,3 +66,11 @@ export async function recover(page: Page, key: string, password: string) {
   await page.getByLabel('Confirme-le').fill(password);
   await page.getByRole('button', { name: 'Rouvrir le coffre' }).click();
 }
+
+/** Depuis la fiche où la clé est affichée. */
+export async function replaceKey(page: Page) {
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Remplacer la clé' }).click();
+  await dialog.getByLabel('Mot de passe maître').fill(masterPassword);
+  await dialog.getByRole('button', { name: 'Remplacer la clé' }).click();
+}

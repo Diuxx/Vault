@@ -7,6 +7,7 @@ import { saveLink } from '../domain/links';
 import { VaultError } from '../domain/vault-error';
 import { DeriveKey } from './argon2';
 import { DERIVE_KEY } from './key-derivation';
+import { openWithRecoveryKey, reopenVault } from './vault-crypto';
 import { VaultSession } from './vault-session';
 import { VaultStorage } from './vault-storage';
 
@@ -194,6 +195,32 @@ describe('VaultSession', () => {
     session.lock();
     await session.recover(key, password);
     expect(session.content().recovery!.key).toBe(key);
+  });
+
+  it('remplace une clé de secours compromise, et la clé du coffre avec elle', async () => {
+    await session.update(add('a'));
+    await session.update((content) => markRecoveryNoted(content, '2026-12-31T10:00:00.000Z'));
+    const { key } = session.content().recovery!;
+    const before = storage.file!;
+    await expect(session.replaceRecoveryKey('autre')).rejects.toMatchObject({ code: 'wrong-password' });
+    expect(storage.file).toBe(before);
+
+    const stolen = await openWithRecoveryKey(key, before, deriveQuickly);
+    await session.replaceRecoveryKey(password);
+    const replaced = session.content().recovery!;
+    expect(replaced.key).not.toBe(key);
+    expect(replaced.notedAt).toBeNull();
+    session.lock();
+    await expect(session.recover(key, nextPassword)).rejects.toMatchObject({
+      code: 'wrong-recovery-key',
+    });
+    await expect(reopenVault(stolen.key, storage.file)).rejects.toMatchObject({ code: 'damaged' });
+    await session.unlock(password);
+    expect(ids(session)).toEqual(['a']);
+    expect(JSON.stringify(session.content())).not.toContain(key);
+    session.lock();
+    await session.recover(replaced.key, nextPassword);
+    expect(ids(session)).toEqual(['a']);
   });
 
   it('rouvre un export avec la clé de secours sur un appareil vierge', async () => {
