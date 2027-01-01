@@ -100,6 +100,18 @@ export class VaultSession {
     this.opened.set(changed);
   }
 
+  /**
+   * Efface le coffre verrouillé, devenu impossible à ouvrir, et en crée un vide à sa place.
+   * `beforeOpening` s'exécute une fois le remplacement fait, avant que le nouveau coffre soit visible.
+   */
+  async startOver(password: string, beforeOpening: () => Promise<void>) {
+    const stored = (await this.storage.read()) as VaultEnvelope | undefined;
+    const vault = await createVault(password, emptyContent, this.deriveKey);
+    await this.storage.replace(stored ?? null, vault.envelope);
+    await beforeOpening();
+    this.opened.set(vault);
+  }
+
   /** Vérifie que la personne devant l'écran connaît le mot de passe maître. Échoue sinon. */
   async checkMasterPassword(password: string) {
     const envelope = this.envelope();

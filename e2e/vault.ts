@@ -48,6 +48,17 @@ export async function revealKey(page: Page) {
   return page.getByRole('status', { name: 'Clé de secours' }).innerText();
 }
 
+/** Depuis le verrou, remplace le coffre oublié par un coffre vide. */
+export async function startOver(page: Page, password: string) {
+  await page.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+  await page.getByRole('button', { name: 'Effacer ce coffre et recommencer' }).click();
+  await page.getByLabel('Mot de passe maître', { exact: true }).fill(password);
+  await page.getByLabel('Confirme-le').fill(password);
+  await page.getByRole('checkbox', { name: 'J’ai compris' }).check();
+  await page.getByRole('checkbox', { name: 'Effacer définitivement' }).check();
+  await page.getByRole('button', { name: 'Effacer et recommencer' }).click();
+}
+
 export async function recover(page: Page, key: string, password: string) {
   await page.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
   await page.getByLabel('Clé de secours').fill(key);

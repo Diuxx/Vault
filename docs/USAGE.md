@@ -24,7 +24,13 @@ The first screen creates a vault with a master password of at least 12 character
 file stays in this browser's IndexedDB, separately for each address and port.
 
 Without the master password or the [recovery key](#recovery-key), nobody can open the vault. To start again
-with an empty vault, clear the site data in the browser settings; this permanently deletes the local vault.
+with an empty vault, choose **Mot de passe oublié ?**, then **Effacer ce coffre et recommencer** on the lock
+screen. This permanently replaces the vault on the device and, if it is linked, in Google Drive. A linked
+vault needs the network and its Google account; otherwise nothing is erased.
+
+Clearing the site data in the browser only deletes the local copy: a linked vault comes back from Drive.
+Another device that still opens the old vault keeps its copy and asks for the new master password before
+merging its entries into the new vault.
 
 The browser must provide a secure context: use HTTPS or `localhost`. A plain HTTP address on the
 local network does not work.

@@ -8,6 +8,7 @@ import {
   recoveryCard as card,
   revealKey,
   row,
+  startOver,
   unlock,
 } from './vault';
 
@@ -54,6 +55,35 @@ test('rouvre le coffre après un oubli, avec un nouveau mot de passe', async ({ 
   await page.reload();
   await unlock(page, next);
   await expect(row(page, 'Banque Horizon')).toBeVisible();
+});
+
+test('efface un coffre oublié et repart d’un coffre vide', async ({ page }) => {
+  await page.goto('/');
+  await createVault(page);
+  await addEntry(page, 'Banque Horizon', 'secret-fictif');
+  await page.reload();
+
+  // Sans la case d'effacement, rien ne part.
+  await page.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+  await page.getByRole('button', { name: 'Effacer ce coffre et recommencer' }).click();
+  await page.getByLabel('Mot de passe maître', { exact: true }).fill(next);
+  await page.getByLabel('Confirme-le').fill(next);
+  await page.getByRole('checkbox', { name: 'J’ai compris' }).check();
+  await page.getByRole('button', { name: 'Effacer et recommencer' }).click();
+  await expect(page).toHaveURL('/verrou');
+  await page.reload();
+  await unlock(page, masterPassword);
+  await expect(row(page, 'Banque Horizon')).toBeVisible();
+
+  await page.reload();
+  await startOver(page, next);
+  await expect(page).toHaveURL('/coffre');
+  await expect(row(page, 'Banque Horizon')).toHaveCount(0);
+  await page.reload();
+  await unlock(page, masterPassword);
+  await expect(page.getByRole('alert').first()).toHaveText('Mot de passe maître incorrect.');
+  await unlock(page, next);
+  await expect(page).toHaveURL('/coffre');
 });
 
 test('ajoute une clé à un coffre d’avant la clé de secours', async ({ page }) => {

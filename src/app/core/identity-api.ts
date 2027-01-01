@@ -29,6 +29,7 @@ export interface RemoteDocument {
 
 const messages: Record<string, string> = {
   NETWORK_ERROR: 'La connexion à Nicolabz Identity a échoué. Vérifie le réseau, puis réessaie.',
+  UNAUTHENTICATED: 'La connexion à Google a expiré. Recharge la page, puis recommence.',
   PAYLOAD_TOO_LARGE: 'Le coffre dépasse 1 Mio, la limite d’envoi. Raccourcis des notes.',
   UNKNOWN_APP: 'Vault n’est pas déclaré dans Nicolabz Identity.',
   ORIGIN_FORBIDDEN: 'L’adresse de Vault n’est pas déclarée dans Nicolabz Identity.',
